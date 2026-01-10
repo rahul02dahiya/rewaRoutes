@@ -40,7 +40,8 @@
           }
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -49,9 +50,8 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "f270de17-73e9-4d82-8952-7ecd05a4722e"
+        "projectId": "8009b1b1-247b-46e5-9cd3-7620cad381ea"
       }
-    },
-    "owner": "rkbitz"
+    }
   }
 }

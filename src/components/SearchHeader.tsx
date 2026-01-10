@@ -1,7 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import dayjs from 'dayjs';
 import React from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
-// import { Ionicons } from '@expo/vector-icons'; // Assuming vector icons are available, if not use text
 import { COLORS } from '../constants/theme';
 
 interface SearchHeaderProps {
@@ -25,47 +25,42 @@ export const SearchHeader: React.FC<SearchHeaderProps> = ({
     };
 
     const handleNext = () => {
-        onDateChange(currentDate.add(1, 'day').format('YYYY-MM-DD'));
+        const nextDate = currentDate.add(1, 'day');
+        if (nextDate.isAfter(dayjs(), 'day')) return;
+        onDateChange(nextDate.format('YYYY-MM-DD'));
     };
 
     return (
-        <View className="bg-white px-4 py-3 border-b border-gray-200">
-            {/* Search Bar */}
-            <View className="bg-gray-100 rounded-lg flex-row items-center px-3 h-12 mb-3">
-                <Text className="text-gray-400 mr-2">🔍</Text>
-                <TextInput
-                    className="flex-1 text-base text-gray-900 ml-2"
-                    placeholder="Search customer..."
-                    value={searchQuery}
-                    onChangeText={onSearchChange}
-                    placeholderTextColor={COLORS.textSecondary}
-                />
+        <View className="px-6 pt-12 pb-4 bg-white z-10 shadow-sm border-b border-gray-100">
+            <View className="flex-row justify-between items-center mb-6">
+                <Text className="text-3xl font-extrabold text-slate-900 tracking-tight">Deliveries</Text>
+
+                <View className="flex-row items-center bg-gray-50 rounded-full px-1 py-1 border border-gray-200">
+                    <TouchableOpacity onPress={handlePrev} className="p-2 bg-white rounded-full shadow-sm">
+                        <Ionicons name="chevron-back" size={18} color={COLORS.primary} />
+                    </TouchableOpacity>
+                    <Text className="text-sm font-semibold text-gray-700 mx-1 min-w-[100px] text-center">
+                        {isToday ? "Today" : currentDate.format("D MMM, YYYY")}
+                    </Text>
+                    <TouchableOpacity
+                        onPress={handleNext}
+                        disabled={isToday}
+                        className={`p-2 bg-white rounded-full shadow-sm ${isToday ? 'opacity-50' : ''}`}
+                    >
+                        <Ionicons name="chevron-forward" size={18} color={isToday ? COLORS.textSecondary : COLORS.primary} />
+                    </TouchableOpacity>
+                </View>
             </View>
 
-            {/* Date Navigation */}
-            <View className="flex-row items-center justify-between">
-                <TouchableOpacity
-                    onPress={handlePrev}
-                    className="w-10 h-10 rounded-full bg-gray-50 items-center justify-center border border-gray-200"
-                >
-                    <Text className="text-gray-600 font-bold text-lg">{'<'}</Text>
-                </TouchableOpacity>
-
-                <View className="items-center">
-                    <Text className="text-lg font-bold text-gray-900">
-                        {isToday ? 'Today' : currentDate.format('MMM DD, YYYY')}
-                    </Text>
-                    <Text className="text-xs text-gray-400">
-                        {currentDate.format('dddd')}
-                    </Text>
-                </View>
-
-                <TouchableOpacity
-                    onPress={handleNext}
-                    className="w-10 h-10 rounded-full bg-gray-50 items-center justify-center border border-gray-200"
-                >
-                    <Text className="text-gray-600 font-bold text-lg">{'>'}</Text>
-                </TouchableOpacity>
+            <View className="flex-row items-center bg-gray-50 rounded-2xl px-4 py-1 border border-gray-200">
+                <Ionicons name="search" size={20} color={COLORS.textSecondary} />
+                <TextInput
+                    className="flex-1 ml-3 text-base text-gray-900"
+                    placeholder="Search customers..."
+                    placeholderTextColor={COLORS.textSecondary}
+                    value={searchQuery}
+                    onChangeText={onSearchChange}
+                />
             </View>
         </View>
     );

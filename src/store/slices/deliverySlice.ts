@@ -8,8 +8,14 @@ interface DeliveryState {
     selectedDate: string; // YYYY-MM-DD
 }
 
-// Helper to get today's date in YYYY-MM-DD
-const getTodayDate = () => new Date().toISOString().split('T')[0];
+// Generates current date string (YYYY-MM-DD)
+const getTodayDate = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
 
 const initialState: DeliveryState = {
     todayDeliveries: [],
@@ -36,10 +42,16 @@ const deliverySlice = createSlice({
         addDeliveryToState(state, action: PayloadAction<Delivery>) {
             state.todayDeliveries.push(action.payload);
         },
+        updateDeliveryInState(state, action: PayloadAction<Delivery>) {
+            const index = state.todayDeliveries.findIndex(d => d.id === action.payload.id);
+            if (index !== -1) {
+                state.todayDeliveries[index] = action.payload;
+            }
+        },
         setSelectedDate(state, action: PayloadAction<string>) {
             state.selectedDate = action.payload;
         },
-        removeDeliveryFromState(state, action: PayloadAction<number>) { // By Delivery ID
+        removeDeliveryFromState(state, action: PayloadAction<number>) {
             state.todayDeliveries = state.todayDeliveries.filter(d => d.id !== action.payload);
         }
     },
@@ -50,6 +62,7 @@ export const {
     setError,
     setTodayDeliveries,
     addDeliveryToState,
+    updateDeliveryInState,
     setSelectedDate,
     removeDeliveryFromState
 } = deliverySlice.actions;

@@ -7,6 +7,9 @@ export interface Customer {
     address?: string;
     frequency: string;
     quantity: number;
+    price: number;
+    custom_days?: string;
+    start_date?: string;
     is_active: number; // 1 | 0
 }
 

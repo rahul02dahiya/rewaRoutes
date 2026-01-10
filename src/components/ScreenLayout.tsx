@@ -15,7 +15,7 @@ export const ScreenLayout: React.FC<ScreenLayoutProps> = ({
     ...props
 }) => {
     return (
-        <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-gray-50" edges={['top', 'left', 'right', 'bottom']}>
             <StatusBar style="dark" />
             <View
                 className={`flex-1 ${!noPadding ? 'px-4 pt-2' : ''} ${className}`}

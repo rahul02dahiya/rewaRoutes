@@ -3,7 +3,7 @@ import { ActivityIndicator, Text, TouchableOpacity, TouchableOpacityProps } from
 
 interface ButtonProps extends TouchableOpacityProps {
     title: string;
-    variant?: 'primary' | 'secondary' | 'outline' | 'danger';
+    variant?: 'primary' | 'secondary' | 'outline' | 'danger' | 'ghost';
     loading?: boolean;
 }
 
@@ -15,24 +15,38 @@ export const Button: React.FC<ButtonProps> = ({
     disabled,
     ...props
 }) => {
+    // Define base styles for the button
+    const baseStyles = "py-4 rounded-2xl items-center justify-center shadow-sm active:opacity-90";
+
+    // Define variant-specific background styles
+    const variantBackgrounds = {
+        primary: "bg-[#0066FF]", // New primary color
+        secondary: "bg-purple-600",
+        danger: "bg-red-500",
+        outline: "bg-transparent border border-blue-600",
+        ghost: "bg-transparent shadow-none",
+    };
+
+    // Define variant-specific text styles
+    const variantTextColors = {
+        primary: "text-white",
+        secondary: "text-white",
+        danger: "text-white",
+        outline: "text-blue-600",
+        ghost: "text-gray-500",
+    };
+
     const getBackgroundColor = () => {
-        switch (variant) {
-            case 'primary': return 'bg-blue-600';
-            case 'secondary': return 'bg-purple-600';
-            case 'danger': return 'bg-red-500';
-            case 'outline': return 'bg-transparent border border-blue-600';
-            default: return 'bg-blue-600';
-        }
+        return variantBackgrounds[variant] || variantBackgrounds.primary;
     };
 
     const getTextColor = () => {
-        if (variant === 'outline') return 'text-blue-600';
-        return 'text-white';
+        return variantTextColors[variant] || variantTextColors.primary;
     };
 
     return (
         <TouchableOpacity
-            className={`w-full py-4 rounded-xl items-center justify-center shadow-sm active:opacity-90 ${getBackgroundColor()} ${disabled || loading ? 'opacity-50' : ''} ${className}`}
+            className={`w-full ${baseStyles} ${getBackgroundColor()} ${disabled || loading ? 'opacity-50' : ''} ${className}`}
             disabled={disabled || loading}
             {...props}
         >

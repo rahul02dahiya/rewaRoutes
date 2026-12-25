@@ -2,7 +2,7 @@ import { checkBook, type Book } from "./model";
 type Hash = (input: string) => Promise<string>;
 export async function encodeBackup(book: Book, revision: number, hash: Hash) {
   const payload = JSON.stringify({
-    schema: 1,
+    schema: book.people.some((c) => !c.mobile) || book.entries.some((e) => e.legacyPayment) ? 2 : 1,
     revision,
     book: checkBook(book),
   });
@@ -14,7 +14,7 @@ export async function decodeBackup(raw: string, hash: Hash) {
     if (typeof payload !== "string" || (await hash(payload)) !== checksum)
       throw Error("corrupt");
     const { schema, revision, book } = JSON.parse(payload);
-    if (schema !== 1) throw Error("unsupported");
+    if (schema !== 1 && schema !== 2) throw Error("unsupported");
     if (!Number.isSafeInteger(revision) || revision < 0) throw Error("corrupt");
     return { revision, book: checkBook(book) };
   } catch (e) {

@@ -73,14 +73,14 @@ function CustomerEditor({ form, book, commit, close }: Props) {
       );
     }
     const phone = mobile.replace(/[\s-]/g, "").replace(/^\+91/, "");
-    if (!name.trim() || !/^\d{10}$/.test(phone))
+    if (!name.trim() || (phone && !/^\d{10}$/.test(phone)))
       return warn(
         t(
-          "Enter a name and 10-digit phone number.",
-          "नाम और 10 अंकों का नंबर लिखें।",
+          "Enter a name and, if available, a 10-digit phone number.",
+          "नाम और, उपलब्ध हो तो, 10 अंकों का नंबर लिखें।",
         ),
       );
-    if (book.people.some((x) => x.mobile === phone && x.id !== p?.id))
+    if (phone && book.people.some((x) => x.mobile === phone && x.id !== p?.id))
       return warn(
         t(
           "This number is already in Customers. Check archived customers too.",
@@ -110,7 +110,7 @@ function CustomerEditor({ form, book, commit, close }: Props) {
     const people = p
       ? book.people.map((c) => (c.id === p.id ? customer : c))
       : [...book.people, customer];
-    if (commit({ ...book, people }) && contacts) {
+    if (commit({ ...book, people }) && contacts && phone) {
       const fail = () =>
         warn(
           t(
@@ -147,7 +147,7 @@ function CustomerEditor({ form, book, commit, close }: Props) {
         maxLength={120}
       />
       <Field
-        label={t("Phone number", "फ़ोन नंबर")}
+        label={t("Phone number (optional)", "फ़ोन नंबर (वैकल्पिक)")}
         value={mobile}
         onChangeText={setMobile}
         keyboardType="phone-pad"
@@ -238,7 +238,7 @@ function CustomerEditor({ form, book, commit, close }: Props) {
             <Text style={[s.body, s.flex]}>
               {t("Also save to phone contacts", "फ़ोन में नंबर भी सेव करें")}
             </Text>
-            <Switch value={contacts} onValueChange={setContacts} />
+            <Switch value={contacts && !!mobile.trim()} disabled={!mobile.trim()} onValueChange={setContacts} />
           </View>
         </>
       )}
@@ -300,7 +300,7 @@ function Movement({ form, book, commit, close }: Props) {
   } catch {
     valid = false;
   }
-  const balance = x.balance + (isDrop ? qty * rate : 0) - money;
+  const balance = x.balance + (isDrop && old?.legacyPayment !== "paid" ? qty * rate : 0) - money;
   function save() {
     if (!valid || (pay && !money))
       return warn(t("Check the amount in rupees.", "रकम जाँचें।"));
@@ -321,6 +321,7 @@ function Movement({ form, book, commit, close }: Props) {
         returned: back,
         amount: 0,
         rate,
+        ...(isDrop && old?.legacyPayment ? { legacyPayment: old.legacyPayment } : {}),
       });
     if (money)
       next.push({

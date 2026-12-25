@@ -160,10 +160,10 @@ export function Account({
           <Avatar person={p} />
           <View style={s.flex}>
             <Text style={s.head}>{p.name}</Text>
-            <Text style={s.sub}>{p.mobile}</Text>
+            {!!p.mobile && <Text style={s.sub}>{p.mobile}</Text>}
             {!!p.address && <Text style={s.sub}>{p.address}</Text>}
           </View>
-          {!bill && (
+          {!bill && !!p.mobile && (
             <>
               <Button
                 label={t("Call", "फ़ोन करें")}
@@ -270,6 +270,7 @@ export function Account({
                     {e.returned
                       ? " · " + e.returned + t(" returned", " वापस")
                       : ""}
+                    {e.legacyPayment ? t(" · Legacy ", " · पुराना ") + (e.legacyPayment === "paid" ? t("paid", "भुगतान हुआ") : t("unpaid", "बकाया")) : ""}
                     {e.corrected ? t(" · Edited", " · बदला") : ""}
                   </Text>
                 </View>

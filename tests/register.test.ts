@@ -52,7 +52,7 @@ test("restored data and Drive revision commit together or roll back together", (
 
 test("partial or unsupported backup files cannot become the active register", async () => {
   await assert.rejects(decodeBackup("null", hash), /corrupt/);
-  const payload = JSON.stringify({ schema: 2, revision: 1, book });
+  const payload = JSON.stringify({ schema: 999, revision: 1, book });
   await assert.rejects(
     decodeBackup(
       JSON.stringify({ payload, checksum: await hash(payload) }),

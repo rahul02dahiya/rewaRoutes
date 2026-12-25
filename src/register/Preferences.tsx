@@ -22,6 +22,7 @@ import * as Sharing from "expo-sharing";
 import NetInfo from "@react-native-community/netinfo";
 import { type Book, dayInIndia, rs } from "./model";
 import { csv, readCustomers } from "./csv";
+import { readLegacy } from "./legacy";
 import * as drive from "./backup";
 import { register } from "./db";
 import type { Remote } from "./driveClient";
@@ -147,6 +148,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
   const [business, setName] = useState(book.business),
     [phone, setPhone] = useState(book.phone);
   const [list, preview] = useState<ReturnType<typeof readCustomers>>();
+  const [legacy, previewLegacy] = useState<{ data: ReturnType<typeof readLegacy>; rev: number }>();
   const [copies, show] = useState<Remote[]>(),
     [busy, work] = useState(false);
   const [customerDataOpen, setCustomerDataOpen] = useState(false);
@@ -250,6 +252,42 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
       );
     }
   }
+  async function importLegacy() {
+    try {
+      const result = await Picker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true });
+      if (result.canceled) return;
+      const f = result.assets[0];
+      if ((f.size ?? 0) > 2000000 || !f.name.toLowerCase().endsWith(".csv"))
+        throw Error("Choose the original CSV under 2 MB");
+      const text = f.file ? await f.file.text() : await FS.readAsStringAsync(f.uri);
+      const rev = register().rev();
+      const data = readLegacy(text, register().load());
+      previewLegacy({ data, rev });
+    } catch (e) {
+      warn(t("Legacy import stopped. No records changed. ", "पुराना डेटा नहीं जुड़ा। कोई रिकॉर्ड नहीं बदला। ") +
+        (e instanceof Error && e.message === "duplicate"
+          ? t("This export is already imported or a customer phone number conflicts with existing records.", "यह फ़ाइल पहले जुड़ी है या नंबर दोहराया गया है।")
+          : e instanceof Error ? e.message : ""));
+    }
+  }
+  function applyLegacy() {
+    if (!legacy) return;
+    confirmAction(
+      t,
+      t("Add all records to this phone? Existing records will stay. A recovery copy is saved before import.", "सभी रिकॉर्ड जोड़ें? पुराने रिकॉर्ड रहेंगे और रिकवरी कॉपी सेव होगी।"),
+      t("Import legacy data", "पुराना डेटा जोड़ें"),
+      () => {
+        try {
+          register().save(legacy.data.next, legacy.rev, true);
+          previewLegacy(undefined);
+          restored();
+        } catch {
+          previewLegacy(undefined);
+          warn(t("Import stopped. Records may have changed; choose the file again.", "आयात रुका। फ़ाइल फिर चुनें।"));
+        }
+      },
+    );
+  }
   function apply() {
     if (!list) return;
     const additions = list.ready.map((p) => ({
@@ -326,6 +364,12 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
           icon={FileUp}
           tone="outline"
           onPress={importList}
+        />
+        <Button
+          label={t("Import legacy data", "पुराना डेटा जोड़ें")}
+          icon={History}
+          tone="outline"
+          onPress={importLegacy}
         />
         <Button
           label={t("Export customers", "ग्राहक सूची सेव करें")}
@@ -563,6 +607,22 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
           </>
         )}
       </View>
+      {legacy && (
+        <Sheet title={t("Review legacy import", "पुराना डेटा जाँचें")} close={() => previewLegacy(undefined)}>
+          <Line label={t("Customers", "ग्राहक")} value={String(legacy.data.customers)} highlight />
+          <Line label={t("Active / archived", "सक्रिय / पुराने")} value={legacy.data.active + " / " + (legacy.data.customers - legacy.data.active)} />
+          <Line label={t("Deliveries", "डिलीवरी")} value={String(legacy.data.deliveries)} />
+          <Line label={t("Delivered / returned campers", "दिए / वापस आए कैंपर")} value={legacy.data.delivered + " / " + legacy.data.returned} />
+          <Line label={t("Paid legacy deliveries", "पुरानी चुकाई डिलीवरी")} value={legacy.data.paid + " · " + rs(legacy.data.settled)} />
+          <Line label={t("Customers without phone", "बिना नंबर के ग्राहक")} value={String(legacy.data.missing)} />
+          <Text style={s.sub}>{t(
+            "Paid flags settle the recorded delivery charge; no payment amount or date is invented. Opening stock and earlier dues are unknown and start at zero. Verify balances before billing.",
+            "चुकाए बिल की दर्ज राशि घटेगी। भुगतान की तारीख या रकम नहीं बनाई जाएगी। शुरुआती स्टॉक और बकाया शून्य हैं। बिल से पहले जाँचें।"
+          )}</Text>
+          {!!legacy.data.weekly && <Text style={s.sub}>{t("Weekly delivery start dates use the first recorded delivery. Review their schedules after import.", "साप्ताहिक डिलीवरी पहली दर्ज तारीख से शुरू होगी। बाद में दिन जाँचें।")}</Text>}
+          <Button label={t("Import all records", "सभी रिकॉर्ड जोड़ें")} icon={FileUp} onPress={applyLegacy} />
+        </Sheet>
+      )}
       {list && (
         <Sheet
           title={t("Check customers", "ग्राहक जाँचें")}
@@ -599,9 +659,9 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
             icon={UserRoundPlus}
             onPress={apply}
           />
-          {list.ready.map((p) => (
+          {list.ready.map((p, i) => (
             <Line
-              key={p.mobile}
+              key={p.mobile || "no-phone-" + i}
               label={p.name + " · " + p.mobile}
               value={rs(p.rate)}
             />

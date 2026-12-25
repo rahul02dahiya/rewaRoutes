@@ -480,6 +480,12 @@ export function Totals({ x }: { x: ReturnType<typeof summary> }) {
         value={(x.paid ? "− " : "") + rs(x.paid)}
         green
       />
+      {!!x.legacySettled && (
+        <Line label={t("Legacy settled charges", "पुराने चुकाए बिल")} value={"− " + rs(x.legacySettled)} green />
+      )}
+      {x.legacyHistory && (
+        <Text style={s.sub}>{t("Legacy balances are based on exported deliveries and paid flags; verify earlier balances and stock.", "पुराने बकाया और स्टॉक की पुष्टि करें।")}</Text>
+      )}
       <Line
         highlight
         label={

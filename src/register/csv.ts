@@ -44,7 +44,7 @@ export function readCustomers(text: string, existing: Customer[]) {
       columns.join("|").toLowerCase()
   )
     throw Error("csv");
-  const seen = new Set(existing.map((p) => p.mobile));
+  const seen = new Set(existing.map((p) => p.mobile).filter(Boolean));
   let duplicates = 0;
   const bad: number[] = [],
     ready: Pick<
@@ -60,7 +60,7 @@ export function readCustomers(text: string, existing: Customer[]) {
       !name ||
       name.length > 120 ||
       address.length > 300 ||
-      !/^\d{10}$/.test(mobile) ||
+      (mobile !== "" && !/^\d{10}$/.test(mobile)) ||
       !/^[1-9]\d{0,4}$/.test(qty) ||
       !/^\d{0,5}$/.test(opening) ||
       !/^\d{1,7}(\.\d{1,2})?$/.test(price)
@@ -68,11 +68,11 @@ export function readCustomers(text: string, existing: Customer[]) {
       bad.push(i + 2);
       return;
     }
-    if (seen.has(mobile)) {
+    if (mobile && seen.has(mobile)) {
       duplicates++;
       return;
     }
-    seen.add(mobile);
+    if (mobile) seen.add(mobile);
     ready.push({
       name,
       mobile,

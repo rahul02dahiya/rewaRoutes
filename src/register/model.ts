@@ -7,7 +7,7 @@ const customer = z
   .object({
     id,
     name: z.string().trim().min(1).max(120),
-    mobile: z.string().regex(/^\d{10}$/),
+    mobile: z.string().regex(/^(\d{10})?$/),
     address: z.string().max(300),
     start: date,
     schedule: z.enum(["Daily", "Alternate", "Weekly", "Custom"]),
@@ -29,7 +29,9 @@ const entry = z
     rate: money,
     amount: money,
     corrected: z.boolean().optional(),
+    legacyPayment: z.enum(["paid", "unpaid"]).optional(),
   })
+  .refine((e) => !e.legacyPayment || e.kind === "delivery")
   .refine((e) =>
     e.kind === "delivery"
       ? e.qty > 0 && !e.amount
@@ -89,37 +91,45 @@ export function summary(
     charge = 0,
     qty = 0,
     paid = 0,
+    legacySettled = 0,
+    legacyHistory = false,
     held = person.opening;
   const rows: Entry[] = [];
   for (const e of entries) {
     if (e.customer !== person.id || e.day > to) continue;
     held += e.qty - e.returned;
+    const settled = e.legacyPayment === "paid" ? e.qty * e.rate : 0;
+    if (e.legacyPayment) legacyHistory = true;
     if (e.day < from) {
-      opening += e.qty * e.rate - e.amount;
+      opening += e.qty * e.rate - e.amount - settled;
       continue;
     }
     rows.push(e);
     charge += e.qty * e.rate;
     qty += e.qty;
     paid += e.amount;
+    legacySettled += settled;
   }
   rows.sort((a, b) => a.day.localeCompare(b.day));
   return {
     opening,
     charge,
     paid,
+    legacySettled,
+    legacyHistory,
     qty,
     held,
     rows,
-    balance: opening + charge - paid,
+    balance: opening + charge - paid - legacySettled,
   };
 }
 export function checkBook(input: unknown): Book {
   const data = schema.parse(input);
   const ids = new Set(data.people.map((c) => c.id));
+  const phones = data.people.map((p) => p.mobile).filter(Boolean);
   if (
     ids.size !== data.people.length ||
-    new Set(data.people.map((p) => p.mobile)).size !== data.people.length ||
+    new Set(phones).size !== phones.length ||
     new Set(data.entries.map((e) => e.id)).size !== data.entries.length
   )
     throw Error("duplicate");

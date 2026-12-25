@@ -49,24 +49,24 @@ export const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
   },
-  page: { padding: 15, gap: 13, paddingBottom: 42 },
+  page: { padding: 12, gap: 9, paddingBottom: 24 },
   card: {
     backgroundColor: "white",
-    borderRadius: 18,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: 14,
-    gap: 10,
+    padding: 10,
+    gap: 8,
   },
   body: { color: colors.ink, fontSize: 16 },
-  bold: { fontWeight: "700", color: colors.ink, fontSize: 17 },
+  bold: { fontWeight: "600", color: colors.ink, fontSize: 16 },
   head: {
     color: colors.ink,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: "700",
     letterSpacing: -0.4,
   },
-  sub: { color: colors.gray, fontSize: 14, lineHeight: 21 },
+  sub: { color: colors.gray, fontSize: 14, lineHeight: 19 },
   hero: {
     backgroundColor: colors.blue,
     padding: 18,
@@ -76,18 +76,18 @@ export const s = StyleSheet.create({
   },
   white: { color: "white" },
   input: {
-    minHeight: 49,
+    minHeight: 48,
     borderWidth: 1,
     borderColor: "#cad6e6",
-    borderRadius: 13,
-    paddingHorizontal: 13,
+    borderRadius: 9,
+    paddingHorizontal: 11,
     color: colors.ink,
     fontSize: 16,
     backgroundColor: "white",
   },
   button: {
-    borderRadius: 13,
-    minHeight: 49,
+    borderRadius: 9,
+    minHeight: 48,
     minWidth: 48,
     flexDirection: "row",
     alignItems: "center",
@@ -101,13 +101,13 @@ export const s = StyleSheet.create({
     borderWidth: 1,
   },
   tabs: {
-    backgroundColor: "#e6eef7",
-    padding: 4,
-    borderRadius: 15,
+    backgroundColor: "white",
+    padding: 0,
+    borderRadius: 8,
     flexDirection: "row",
     alignItems: "stretch",
   },
-  balance: { backgroundColor: "#e5efff", borderRadius: 12, padding: 12 },
+  balance: { backgroundColor: "#e5efff", borderRadius: 9, padding: 10 },
   overlay: {
     flex: 1,
     backgroundColor: "#122a4466",
@@ -176,7 +176,6 @@ export function Button({
       style={[
         s.button,
         grow && s.flex,
-        tone === "link" && s.action,
         {
           opacity: disabled ? 0.45 : 1,
           paddingHorizontal: only ? 7 : 10,
@@ -238,15 +237,15 @@ export function Tabs({
               minHeight: 48,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 11,
-              backgroundColor: i === active ? "white" : "transparent",
+              borderBottomWidth: 2,
+              borderBottomColor: i === active ? colors.blue : colors.line,
             },
           ]}
           onPress={() => select(i)}
         >
           <Text
             style={{
-              fontWeight: "700",
+              fontWeight: i === active ? "600" : "500",
               fontSize: 14,
               textAlign: "center",
               color: i === active ? colors.blue : colors.gray,
@@ -261,7 +260,7 @@ export function Tabs({
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 4 }}>
       {!!label && <Text style={s.body}>{label}</Text>}
       <TextInput
         accessibilityLabel={label || props.placeholder}
@@ -294,7 +293,7 @@ export function Sheet({
           edges={["bottom"]}
           style={{
             backgroundColor: "white",
-            maxHeight: "93%",
+            maxHeight: "95%",
             borderTopLeftRadius: 25,
             borderTopRightRadius: 25,
           }}
@@ -497,9 +496,9 @@ export function Avatar({ person: p }: { person: Customer }) {
     <View
       style={{
         backgroundColor: ["#e0ecff", "#fcead8", "#dff5ea"][n],
-        height: 44,
-        width: 44,
-        borderRadius: 22,
+        height: 36,
+        width: 36,
+        borderRadius: 18,
         justifyContent: "center",
         alignItems: "center",
       }}

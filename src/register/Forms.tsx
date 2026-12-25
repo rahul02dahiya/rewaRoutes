@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Text, View, Switch } from "react-native";
+import { Pressable, Text, View, Switch } from "react-native";
 import {
   Archive,
   Banknote,
   Check,
   CircleCheck,
+  ChevronDown,
+  ChevronRight,
   RotateCcw,
   Trash2,
   UserRoundCheck,
@@ -26,6 +28,7 @@ import {
   Line,
   DateField,
   Counter,
+  colors,
   s,
   useT,
   confirmAction,
@@ -58,6 +61,7 @@ function CustomerEditor({ form, book, commit, close }: Props) {
     ),
     [days, setDays] = useState(p?.days || []),
     [contacts, setContacts] = useState(false);
+  const [more, setMore] = useState(!!p);
   const options = ["Daily", "Alternate", "Weekly", "Custom"] as const;
   function save() {
     let price: number;
@@ -135,6 +139,7 @@ function CustomerEditor({ form, book, commit, close }: Props) {
         />
       }
     >
+      <Text style={s.bold}>{t("Customer details", "ग्राहक की जानकारी")}</Text>
       <Field
         label={t("Name", "नाम")}
         value={name}
@@ -149,16 +154,17 @@ function CustomerEditor({ form, book, commit, close }: Props) {
         maxLength={16}
       />
       <Field
-        label={t("Price per camper (₹)", "एक कैंपर का दाम (₹)")}
-        value={rate}
-        onChangeText={setRate}
-        keyboardType="decimal-pad"
-      />
-      <Field
         label={t("Address", "पता")}
         value={address}
         onChangeText={setAddress}
         maxLength={300}
+      />
+      <Text style={s.bold}>{t("Delivery details", "डिलीवरी की जानकारी")}</Text>
+      <Field
+        label={t("Price per camper (₹)", "एक कैंपर का दाम (₹)")}
+        value={rate}
+        onChangeText={setRate}
+        keyboardType="decimal-pad"
       />
       <Counter
         label={t("Campers per delivery", "हर बार कितने कैंपर")}
@@ -166,19 +172,6 @@ function CustomerEditor({ form, book, commit, close }: Props) {
         value={qty}
         change={setQty}
       />
-      <Field
-        label={t(
-          "Campers already with them at the start",
-          "शुरुआत में उनके पास रखे कैंपर",
-        )}
-        value={opening}
-        onChangeText={setOpening}
-        keyboardType="number-pad"
-      />
-      <View style={s.between}>
-        <Text style={s.body}>{t("Start date", "शुरू होने की तारीख")}</Text>
-        <DateField value={start} set={setStart} max="2099-12-31" />
-      </View>
       <Text style={s.bold}>{t("Delivery days", "डिलीवरी के दिन")}</Text>
       <View style={[s.row, { flexWrap: "wrap" }]}>
         {options.map((o, i) => (
@@ -217,12 +210,38 @@ function CustomerEditor({ form, book, commit, close }: Props) {
             ))}
         </View>
       )}
-      <View style={s.between}>
-        <Text style={[s.body, s.flex]}>
-          {t("Also save to phone contacts", "फ़ोन में नंबर भी सेव करें")}
-        </Text>
-        <Switch value={contacts} onValueChange={setContacts} />
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: more }}
+        onPress={() => setMore((v) => !v)}
+        style={[s.row, { minHeight: 48 }]}
+      >
+        <Text style={[s.bold, s.flex]}>{t("More options", "अन्य विकल्प")}</Text>
+        {more ? <ChevronDown color={colors.gray} size={20} /> : <ChevronRight color={colors.gray} size={20} />}
+      </Pressable>
+      {more && (
+        <>
+          <Field
+            label={t(
+              "Opening stock (campers with customer)",
+              "शुरुआत में उनके पास रखे कैंपर",
+            )}
+            value={opening}
+            onChangeText={setOpening}
+            keyboardType="number-pad"
+          />
+          <View style={s.between}>
+            <Text style={s.body}>{t("Start date", "शुरू होने की तारीख")}</Text>
+            <DateField value={start} set={setStart} max="2099-12-31" />
+          </View>
+          <View style={s.between}>
+            <Text style={[s.body, s.flex]}>
+              {t("Also save to phone contacts", "फ़ोन में नंबर भी सेव करें")}
+            </Text>
+            <Switch value={contacts} onValueChange={setContacts} />
+          </View>
+        </>
+      )}
       {p && (
         <Button
           icon={p.active ? Archive : RotateCcw}

@@ -8,7 +8,6 @@ import {
   Text,
   View,
   TextInput,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
@@ -16,14 +15,12 @@ import * as Crypto from "expo-crypto";
 import {
   ArrowLeft,
   Banknote,
-  History,
   Pencil,
   UserRoundPlus,
   CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
-  Cloud,
   Milk,
   ReceiptText,
   Search,
@@ -60,14 +57,11 @@ import {
 import { Editor } from "../src/register/Forms";
 import { Account, Period } from "../src/register/Account";
 import { Preferences, useBackup } from "../src/register/Preferences";
-import { TruckArt } from "../src/register/TruckArt";
 
 type Page =
   "today" | "customers" | "bills" | "held" | "history" | "bill" | "settings";
 type Screen = { page: Page; id?: string };
 export default function Index() {
-  const { width, fontScale } = useWindowDimensions();
-  const narrow = width / fontScale < 380;
   const book = useSelector((x: RootState) => x.book);
   const revision = useSelector((x: RootState) => x.revision);
   const [stack, nav] = useState<Screen[]>([{ page: "today" }]);
@@ -271,70 +265,27 @@ export default function Index() {
       });
     return (
       <View style={s.card}>
-        <View style={s.between}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={p.name + " · " + names.history}
-            onPress={history}
-            style={[s.row, s.flex]}
-          >
-            <Avatar person={p} />
-            <View style={s.flex}>
-              <Text
-                style={[
-                  s.bold,
-                  { color: colors.blue, textDecorationLine: "underline" },
-                ]}
-              >
-                {p.name}
-              </Text>
-              <Text style={s.sub}>{p.address || p.mobile}</Text>
-            </View>
-          </Pressable>
-          {route ? (
-            <Button
-              label={t("History", "खाता")}
-              icon={History}
-              only={narrow}
-              tone="link"
-              onPress={history}
-            />
-          ) : held || bills ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={names.history + " · " + p.name}
-              onPress={history}
-              style={[
-                s.row,
-                s.action,
-                {
-                  paddingHorizontal: 8,
-                  minHeight: 48,
-                  borderRadius: 12,
-                  gap: 3,
-                },
-              ]}
-            >
-              <Text style={[s.bold, { color: colors.blue }]}>
-                {held ? x.held : rs(x.balance)}
-              </Text>
-              <ChevronRight color={colors.blue} size={18} />
-            </Pressable>
-          ) : (
-            <Button
-              icon={ChevronRight}
-              only
-              tone="link"
-              label={names.history}
-              onPress={history}
-            />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={p.name + " · " + names.history}
+          onPress={history}
+          style={[s.row, { minHeight: 48 }]}
+        >
+          <Avatar person={p} />
+          <View style={s.flex}>
+            <Text style={s.bold}>{p.name}</Text>
+            <Text style={s.sub}>{p.address || p.mobile}</Text>
+          </View>
+          {(held || bills) && (
+            <Text style={s.bold}>{held ? x.held : rs(x.balance)}</Text>
           )}
-        </View>
+          <ChevronRight color={colors.gray} size={20} />
+        </Pressable>
         {route && (
           <View
             style={[
               s.between,
-              { backgroundColor: colors.bg, padding: 10, borderRadius: 10 },
+              { paddingVertical: 4 },
             ]}
           >
             <Text style={s.body}>
@@ -368,7 +319,7 @@ export default function Index() {
                 <Button
                   grow
                   icon={Banknote}
-                  label={t("Got paid", "पैसे मिले")}
+                  label={t("Record payment", "पैसे दर्ज करें")}
                   tone="outline"
                   onPress={() => open("payment")}
                 />
@@ -397,7 +348,7 @@ export default function Index() {
     );
   }
   const listHeader = (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 8 }}>
       {route && (
         <>
           <View style={[s.between, { paddingHorizontal: 3 }]}>
@@ -419,74 +370,32 @@ export default function Index() {
               <View style={{ width: 48 }} />
             )}
           </View>
-          <View style={[s.card, { padding: 0, gap: 0, overflow: "hidden" }]}>
-            <View style={s.hero}>
-              <TruckArt />
-              <Text style={[s.head, s.white, { fontSize: 25 }]}>
+          <View style={s.card}>
+            <View style={s.between}>
+              <Text style={[s.head, s.flex]}>
                 {left + t(" remaining", " बाकी")}
               </Text>
-              <Text style={[s.body, s.white, { marginVertical: 6 }]}>
-                {done +
-                  t(" of ", " / ") +
-                  (done + left) +
-                  t(" delivered", " पहुँचाए")}
+              <Text style={s.sub}>
+                {done + " / " + (done + left) + t(" delivered", " पहुँचाए")}
               </Text>
-              <View
-                style={{
-                  backgroundColor: "#5796f4",
-                  borderRadius: 5,
-                  height: 7,
-                  width: "48%",
-                  marginTop: 5,
-                }}
-              >
-                <View
-                  style={{
-                    backgroundColor: "#88f4dc",
-                    height: 7,
-                    borderRadius: 5,
-                    width: `${(100 * done) / (done + left || 1)}%`,
-                  }}
-                />
-              </View>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => go("held")}
-              style={[
-                s.row,
-                {
-                  minHeight: 54,
-                  paddingHorizontal: 13,
-                  backgroundColor: "#e9f2ff",
-                },
-              ]}
-            >
-              <Milk color={colors.blue} />
-              <Text
-                style={[
-                  s.body,
-                  s.flex,
-                  { color: colors.blue, fontWeight: "600" },
-                ]}
-              >
-                {amount +
-                  t(
-                    amount === 1
-                      ? " camper with customers"
-                      : " campers with customers",
-                    " कैंपर ग्राहकों के पास",
-                  )}
+            <View style={{ backgroundColor: colors.line, borderRadius: 4, height: 5, overflow: "hidden" }}>
+              <View style={{ backgroundColor: colors.green, height: 5, borderRadius: 4, width: `${(100 * done) / (done + left || 1)}%` }} />
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => go("held")} style={[s.row, { minHeight: 48 }]}>
+              <Milk size={19} color={colors.blue} />
+              <Text style={[s.sub, s.flex]}>
+                {amount + t(amount === 1 ? " camper with customers" : " campers with customers", " कैंपर ग्राहकों के पास")}
               </Text>
-              <ChevronRight color={colors.blue} />
+              <ChevronRight size={20} color={colors.gray} />
             </Pressable>
           </View>
         </>
       )}
       {bills && <Period range={range} set={period} />}
       {(held || bills) && (
-        <View style={s.card}>
-          <Text style={s.sub}>
+        <View style={[s.card, s.between]}>
+          <Text style={[s.sub, s.flex]}>
             {held
               ? t("Campers with customers", "ग्राहकों के पास कैंपर")
               : t("Total due", "कुल बकाया")}
@@ -521,7 +430,7 @@ export default function Index() {
           <View style={[s.row, s.input]}>
             <Search size={20} color={colors.gray} />
             <TextInput
-              style={[s.flex, s.body, { minHeight: 47 }]}
+              style={[s.flex, s.body, { minHeight: 48 }]}
               placeholderTextColor={colors.gray}
               placeholder={t("Search customers", "ग्राहक खोजें")}
               value={query}
@@ -594,9 +503,9 @@ export default function Index() {
             {(route || page === "customers") && (
               <Button
                 icon={UserRoundPlus}
-                label={
-                  narrow ? t("Add", "जोड़ें") : t("Add customer", "ग्राहक जोड़ें")
-                }
+                only
+                tone="link"
+                label={t("Add customer", "ग्राहक जोड़ें")}
                 accessibilityLabel={t("Add customer", "ग्राहक जोड़ें")}
                 onPress={add}
               />
@@ -644,14 +553,18 @@ export default function Index() {
               keyboardShouldPersistTaps="handled"
               ListEmptyComponent={
                 book.people.length ? (
-                  <Text style={s.sub}>
-                    {route && !filter && !query
-                      ? t(
-                          "No deliveries left. Use All for an extra stop.",
-                          "आज कुछ बाकी नहीं। सभी में ग्राहक देखें।",
-                        )
-                      : t("No matches", "कोई नतीजा नहीं")}
-                  </Text>
+                  <View style={s.center}>
+                    <Text style={[s.bold, { textAlign: "center" }]}>
+                      {route && !filter && !query
+                        ? done
+                          ? t("All deliveries complete", "सभी डिलीवरी पूरी हुईं")
+                          : t("No deliveries scheduled", "कोई डिलीवरी तय नहीं है")
+                        : t("No matches", "कोई नतीजा नहीं")}
+                    </Text>
+                    {route && !filter && !query && (
+                      <Button tone="link" label={t("View all customers", "सभी ग्राहक देखें")} onPress={() => select(2)} />
+                    )}
+                  </View>
                 ) : null
               }
             />
@@ -687,32 +600,6 @@ export default function Index() {
               )}
             </View>
           )}
-          {route && (
-            <Pressable
-              accessibilityRole="button"
-              style={[
-                s.row,
-                {
-                  justifyContent: "center",
-                  minHeight: 48,
-                  paddingHorizontal: 12,
-                  backgroundColor: "#e9f2ff",
-                },
-              ]}
-              onPress={() => go("settings")}
-            >
-              <Cloud size={19} color={colors.blue} />
-              <Text
-                style={[
-                  s.sub,
-                  { color: colors.blue, fontWeight: "600", flexShrink: 1 },
-                ]}
-              >
-                {cloud.label}
-              </Text>
-              <ChevronRight size={18} color={colors.blue} />
-            </Pressable>
-          )}
           {page !== "bill" && (
             <View
               style={[
@@ -740,10 +627,11 @@ export default function Index() {
                       {
                         alignItems: "center",
                         gap: 3,
-                        paddingVertical: 9,
-                        borderRadius: 14,
-                        backgroundColor:
-                          color === colors.blue ? "#e9f2ff" : "transparent",
+                        paddingVertical: 8,
+                        minHeight: 48,
+                        borderTopWidth: 2,
+                        borderTopColor:
+                          color === colors.blue ? colors.blue : "transparent",
                       },
                     ]}
                   >

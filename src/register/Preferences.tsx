@@ -264,7 +264,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
       const data = readLegacy(text, register().load());
       previewLegacy({ data, rev });
     } catch (e) {
-      warn(t("Legacy import stopped. No records changed. ", "पुराना डेटा नहीं जुड़ा। कोई रिकॉर्ड नहीं बदला। ") +
+      warn(t("Import stopped. No records changed. ", "पुराना डेटा नहीं जुड़ा। कोई रिकॉर्ड नहीं बदला। ") +
         (e instanceof Error && e.message === "duplicate"
           ? t("This export is already imported or a customer phone number conflicts with existing records.", "यह फ़ाइल पहले जुड़ी है या नंबर दोहराया गया है।")
           : e instanceof Error ? e.message : ""));
@@ -275,7 +275,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
     confirmAction(
       t,
       t("Add all records to this phone? Existing records will stay. A recovery copy is saved before import.", "सभी रिकॉर्ड जोड़ें? पुराने रिकॉर्ड रहेंगे और रिकवरी कॉपी सेव होगी।"),
-      t("Import legacy data", "पुराना डेटा जोड़ें"),
+      t("Import old app data", "पुराना डेटा जोड़ें"),
       () => {
         try {
           register().save(legacy.data.next, legacy.rev, true);
@@ -366,7 +366,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
           onPress={importList}
         />
         <Button
-          label={t("Import legacy data", "पुराना डेटा जोड़ें")}
+          label={t("Import old app data", "पुराना डेटा जोड़ें")}
           icon={History}
           tone="outline"
           onPress={importLegacy}
@@ -608,15 +608,15 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
         )}
       </View>
       {legacy && (
-        <Sheet title={t("Review legacy import", "पुराना डेटा जाँचें")} close={() => previewLegacy(undefined)}>
+        <Sheet title={t("Review old app data", "पुराना डेटा जाँचें")} close={() => previewLegacy(undefined)}>
           <Line label={t("Customers", "ग्राहक")} value={String(legacy.data.customers)} highlight />
           <Line label={t("Active / archived", "सक्रिय / पुराने")} value={legacy.data.active + " / " + (legacy.data.customers - legacy.data.active)} />
           <Line label={t("Deliveries", "डिलीवरी")} value={String(legacy.data.deliveries)} />
           <Line label={t("Delivered / returned campers", "दिए / वापस आए कैंपर")} value={legacy.data.delivered + " / " + legacy.data.returned} />
-          <Line label={t("Paid legacy deliveries", "पुरानी चुकाई डिलीवरी")} value={legacy.data.paid + " · " + rs(legacy.data.settled)} />
+          <Line label={t("Already paid deliveries", "पुरानी चुकाई डिलीवरी")} value={legacy.data.paid + " · " + rs(legacy.data.settled)} />
           <Line label={t("Customers without phone", "बिना नंबर के ग्राहक")} value={String(legacy.data.missing)} />
           <Text style={s.sub}>{t(
-            "Paid flags settle the recorded delivery charge; no payment amount or date is invented. Opening stock and earlier dues are unknown and start at zero. Verify balances before billing.",
+            "Deliveries marked paid in the old app stay paid. Earlier balances, starting stock and payment dates are not in the file. Please check the amounts before billing.",
             "चुकाए बिल की दर्ज राशि घटेगी। भुगतान की तारीख या रकम नहीं बनाई जाएगी। शुरुआती स्टॉक और बकाया शून्य हैं। बिल से पहले जाँचें।"
           )}</Text>
           {!!legacy.data.weekly && <Text style={s.sub}>{t("Weekly delivery start dates use the first recorded delivery. Review their schedules after import.", "साप्ताहिक डिलीवरी पहली दर्ज तारीख से शुरू होगी। बाद में दिन जाँचें।")}</Text>}

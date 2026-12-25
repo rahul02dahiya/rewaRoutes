@@ -48,3 +48,18 @@ test("Hindi calendar has localized heading and weekdays", () => {
   assert.match(html, /रवि/);
   assert.match(html, /data-date="2024-02-29" class="delivery-day"/);
 });
+test("bill puts amount due first and labels older and new payments without inventing dates", () => {
+  const oldPaid: Entry = { ...entry, day: "2024-02-20", legacyPayment: "paid" };
+  const newDelivery: Entry = { ...entry, id: "new" };
+  const payment: Entry = { ...entry, id: "payment", day: "2024-03-02", kind: "payment", qty: 0, returned: 0, rate: 0, amount: 1000 };
+  const html = statement({
+    ...blank(), people: [person], entries: [oldPaid, newDelivery, payment],
+  }, { ...person, mobile: "", address: "0000000000" }, "2024-02-01", "2024-03-03");
+  assert.match(html, /Amount due<\/span><strong>₹30/);
+  assert.ok(html.indexOf("Amount due<") < html.indexOf("Delivery calendar<"));
+  assert.match(html, /Already paid<\/span><strong>− ₹40/);
+  assert.match(html, /2 Mar 2024<small>Payment<\/small>/);
+  assert.match(html, /₹40<small>Already paid<\/small>/);
+  assert.doesNotMatch(html, /Legacy settled|0000000000/);
+  assert.match(html, /payment dates/);
+});

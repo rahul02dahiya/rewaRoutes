@@ -13,6 +13,7 @@ import {
   MessageCircle,
   ReceiptText,
   Share2,
+  Eye,
   Milk,
   Pencil,
 } from "lucide-react-native";
@@ -139,6 +140,20 @@ export function Account({
       warn(
         t("Could not share. Please try again.", "नहीं भेज पाए। फिर कोशिश करें।"),
       );
+    }
+  }
+  async function viewPdf() {
+    try {
+      if (Platform.OS === "web") {
+        const w = window.open("", "_blank");
+        if (!w) throw Error();
+        w.document.write(html);
+        w.document.close();
+        return;
+      }
+      if (uri) await Print.printAsync({ uri });
+    } catch {
+      if (Platform.OS !== "ios") warn(t("Could not open PDF. Please try again.", "PDF नहीं खुला। फिर कोशिश करें।"));
     }
   }
   const contact = (url: string) =>
@@ -270,7 +285,7 @@ export function Account({
                     {e.returned
                       ? " · " + e.returned + t(" returned", " वापस")
                       : ""}
-                    {e.legacyPayment ? t(" · Legacy ", " · पुराना ") + (e.legacyPayment === "paid" ? t("paid", "भुगतान हुआ") : t("unpaid", "बकाया")) : ""}
+                    {e.legacyPayment === "paid" ? t(" · Already paid", " · पहले से भुगतान") : ""}
                     {e.corrected ? t(" · Edited", " · बदला") : ""}
                   </Text>
                 </View>
@@ -297,7 +312,17 @@ export function Account({
               onPress={() => retry(attempt + 1)}
             />
           ) : (
+            <View style={s.row}>
             <Button
+              label={t("View PDF", "PDF देखें")}
+              icon={Eye}
+              grow
+              tone="outline"
+              disabled={!uri && Platform.OS !== "web"}
+              onPress={viewPdf}
+            />
+            <Button
+              grow
               label={
                 Platform.OS === "web"
                   ? t("Print or save PDF", "प्रिंट या PDF सेव करें")
@@ -310,6 +335,7 @@ export function Account({
               disabled={!uri && Platform.OS !== "web"}
               onPress={share}
             />
+            </View>
           )}
         </View>
       )}

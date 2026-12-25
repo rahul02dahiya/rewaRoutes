@@ -481,10 +481,10 @@ export function Totals({ x }: { x: ReturnType<typeof summary> }) {
         green
       />
       {!!x.legacySettled && (
-        <Line label={t("Legacy settled charges", "पुराने चुकाए बिल")} value={"− " + rs(x.legacySettled)} green />
+        <Line label={t("Already paid", "पहले से भुगतान")} value={"− " + rs(x.legacySettled)} green />
       )}
       {x.legacyHistory && (
-        <Text style={s.sub}>{t("Legacy balances are based on exported deliveries and paid flags; verify earlier balances and stock.", "पुराने बकाया और स्टॉक की पुष्टि करें।")}</Text>
+        <Text style={s.sub}>{t("Older records may not include earlier balances, stock or payment dates.", "पुराने रिकॉर्ड में पिछला बकाया, स्टॉक या भुगतान की तारीख नहीं हो सकती।")}</Text>
       )}
       <Line
         highlight

@@ -23,7 +23,7 @@ export function readLegacy(text: string, existing: Book, today = dayInIndia()) {
   });
   const [header, ...rows] = parsed.data;
   if (parsed.errors.length || header?.map((v) => v.trim()).join("|") !== columns.join("|") || !rows.length)
-    throw Error("invalid legacy CSV header");
+    throw Error("Choose the original CSV exported by the old app.");
   const customers = new Map<string, Customer>();
   const deliveries: Entry[] = [];
   const firstDay = new Map<string, string>();

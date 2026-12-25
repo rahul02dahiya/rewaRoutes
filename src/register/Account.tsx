@@ -15,6 +15,7 @@ import {
   Share2,
   Milk,
   Pencil,
+  ChevronDown,
 } from "lucide-react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -52,20 +53,32 @@ export function Period({ range: [from, to], set }: PeriodProps) {
     now = dayInIndia(),
     last = shift(first(now), -1);
   const [custom, toggle] = useState(from !== first(now) || to !== now);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const selected = custom ? 2 : from === first(now) ? 0 : 1;
+  const labels = [
+    t("This month", "इस महीने"),
+    t("Last month", "पिछले महीने"),
+    t("Pick dates", "तारीख चुनें"),
+  ];
   return (
     <View style={{ gap: 6 }}>
-      <Tabs
-        active={custom ? 2 : from === first(now) ? 0 : 1}
-        labels={[
-          t("This month", "इस महीने"),
-          t("Last month", "पिछले महीने"),
-          t("Pick dates", "तारीख चुनें"),
-        ]}
-        select={(i) => {
-          toggle(i === 2);
-          if (i < 2) set(i ? [first(last), last] : [first(now), now]);
-        }}
+      <Button
+        label={labels[selected]}
+        icon={ChevronDown}
+        tone="outline"
+        onPress={() => setPeriodOpen((v) => !v)}
       />
+      {periodOpen && (
+        <Tabs
+          active={selected}
+          labels={labels}
+          select={(i) => {
+            toggle(i === 2);
+            if (i < 2) set(i ? [first(last), last] : [first(now), now]);
+            setPeriodOpen(false);
+          }}
+        />
+      )}
       {custom && (
         <View style={s.row}>
           <DateField value={from} set={(d) => set([d, d > to ? d : to])} />
@@ -203,7 +216,7 @@ export function Account({
                 onPress={make}
               />
               <Button
-                label={t("Got paid", "पैसे मिले")}
+                label={t("Record payment", "पैसे दर्ज करें")}
                 icon={Banknote}
                 tone="outline"
                 grow

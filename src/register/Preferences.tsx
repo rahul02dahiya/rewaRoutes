@@ -1,9 +1,11 @@
 import { useState, useCallback, useEffect } from "react";
-import { AppState, Platform, ScrollView, Text, View } from "react-native";
+import { AppState, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import {
   Cloud,
   CloudUpload,
   CloudOff,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileDown,
   FileUp,
@@ -25,6 +27,7 @@ import { register } from "./db";
 import type { Remote } from "./driveClient";
 import {
   Button,
+  colors,
   Field,
   Line,
   Sheet,
@@ -146,6 +149,9 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
   const [list, preview] = useState<ReturnType<typeof readCustomers>>();
   const [copies, show] = useState<Remote[]>(),
     [busy, work] = useState(false);
+  const [customerDataOpen, setCustomerDataOpen] = useState(false);
+  const [billDetailsOpen, setBillDetailsOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     work(true);
@@ -303,10 +309,18 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
         />
       </View>
       <View style={s.card}>
-        <View style={s.row}>
-          <Users color="#155ad6" />
-          <Text style={s.bold}>{t("Customer list", "ग्राहक सूची")}</Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: customerDataOpen }}
+          onPress={() => setCustomerDataOpen((v) => !v)}
+          style={[s.row, { minHeight: 48 }]}
+        >
+          <Users color={colors.blue} size={20} />
+          <Text style={[s.bold, s.flex]}>{t("Customer data", "ग्राहक डेटा")}</Text>
+          {customerDataOpen ? <ChevronDown color={colors.gray} size={20} /> : <ChevronRight color={colors.gray} size={20} />}
+        </Pressable>
+        {customerDataOpen && (
+          <>
         <Button
           label={t("Import customers", "फ़ाइल से ग्राहक जोड़ें")}
           icon={FileUp}
@@ -335,6 +349,8 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
           tone="link"
           onPress={() => saveList(true)}
         />
+          </>
+        )}
       </View>
       <View style={s.card}>
         <View style={s.row}>
@@ -345,7 +361,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
         {cloud.connected ? (
           <>
             <Text style={s.body}>{cloud.info?.email}</Text>
-            {!!cloud.last && (
+            {!!cloud.last && !cloud.label.includes(cloud.last) && (
               <Text style={s.sub}>
                 {t("Last backup · ", "पिछला बैकअप · ") + cloud.last}
               </Text>
@@ -371,7 +387,7 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
             />
             <Button
               disabled={busy}
-              label={t("Find backups", "बैकअप देखें")}
+              label={t("Restore backup", "बैकअप देखें")}
               icon={History}
               tone="outline"
               onPress={() => run(async () => show(await drive.versions()))}
@@ -433,27 +449,6 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
                     )}
                 </>
               ))}
-            <Button
-              tone="red"
-              label={t("Disconnect Drive", "Drive हटाएँ")}
-              icon={CloudOff}
-              disabled={busy}
-              onPress={() =>
-                confirmAction(
-                  t,
-                  t(
-                    "Stop backups? Local records and previous backups will stay.",
-                    "बैकअप रोकें? फ़ोन और पुराने बैकअप का हिसाब रहेगा।",
-                  ),
-                  t("Disconnect", "हटाएँ"),
-                  () =>
-                    run(async () => {
-                      await drive.disconnect();
-                      show(undefined);
-                    }),
-                )
-              }
-            />
           </>
         ) : (
           <>
@@ -476,7 +471,41 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
           </>
         )}
         {busy && <Text style={s.sub}>{t("Please wait…", "थोड़ा रुकें…")}</Text>}
-        {recovery && (
+        {(cloud.connected || recovery) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: advancedOpen }}
+            onPress={() => setAdvancedOpen((v) => !v)}
+            style={[s.row, { minHeight: 48 }]}
+          >
+            <Text style={[s.body, s.flex]}>{t("Advanced backup options", "बैकअप के अन्य विकल्प")}</Text>
+            {advancedOpen ? <ChevronDown color={colors.gray} size={20} /> : <ChevronRight color={colors.gray} size={20} />}
+          </Pressable>
+        )}
+        {advancedOpen && cloud.connected && (
+            <Button
+              tone="red"
+              label={t("Disconnect Drive", "Drive हटाएँ")}
+              icon={CloudOff}
+              disabled={busy}
+              onPress={() =>
+                confirmAction(
+                  t,
+                  t(
+                    "Stop backups? Local records and previous backups will stay.",
+                    "बैकअप रोकें? फ़ोन और पुराने बैकअप का हिसाब रहेगा।",
+                  ),
+                  t("Disconnect", "हटाएँ"),
+                  () =>
+                    run(async () => {
+                      await drive.disconnect();
+                      show(undefined);
+                    }),
+                )
+              }
+            />
+        )}
+        {advancedOpen && recovery && (
           <Button
             tone="outline"
             label={t(
@@ -494,7 +523,17 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
         )}
       </View>
       <View style={s.card}>
-        <Text style={s.bold}>{t("Details on bills", "बिल पर जानकारी")}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: billDetailsOpen }}
+          onPress={() => setBillDetailsOpen((v) => !v)}
+          style={[s.row, { minHeight: 48 }]}
+        >
+          <Text style={[s.bold, s.flex]}>{t("Details on bills", "बिल पर जानकारी")}</Text>
+          {billDetailsOpen ? <ChevronDown color={colors.gray} size={20} /> : <ChevronRight color={colors.gray} size={20} />}
+        </Pressable>
+        {billDetailsOpen && (
+          <>
         <Field
           label={t("Business name", "दुकान का नाम")}
           value={business}
@@ -521,6 +560,8 @@ export function Preferences({ book, commit, cloud, restored }: Props) {
             });
           }}
         />
+          </>
+        )}
       </View>
       {list && (
         <Sheet

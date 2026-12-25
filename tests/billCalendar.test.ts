@@ -63,3 +63,14 @@ test("bill puts amount due first and labels older and new payments without inven
   assert.doesNotMatch(html, /Legacy settled|0000000000/);
   assert.match(html, /payment dates/);
 });
+
+test("mobile bill preview is derived from same bill without changing payment content", async () => {
+  const { previewBill } = await import("../src/register/billPreview");
+  const original = statement({ ...blank(), people: [person], entries: [entry] }, person, "2024-02-01", "2024-02-29");
+  const preview = previewBill(original);
+  assert.match(preview, /name="viewport"/);
+  assert.match(preview, /@media screen/);
+  assert.match(preview, /Amount due<\/span><strong>₹40/);
+  assert.match(preview, /data-date="2024-02-29" class="delivery-day"/);
+  assert.doesNotMatch(original, /name="viewport"/);
+});

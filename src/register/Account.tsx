@@ -13,12 +13,14 @@ import {
   MessageCircle,
   ReceiptText,
   Share2,
-  Eye,
+  Download,
   Milk,
   Pencil,
 } from "lucide-react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import * as FS from "expo-file-system/legacy";
+import { BillHtml } from "./BillHtml";
 import {
   summary,
   dayInIndia,
@@ -103,17 +105,19 @@ export function Account({
     () => (bill ? statement(book, p, from, to) : ""),
     [bill, book, p, from, to],
   );
-  const [uri, file] = useState(""),
+  const [pdf, file] = useState<{ uri: string; html: string }>(),
     [failed, fail] = useState(false),
-    [attempt, retry] = useState(0);
+    [attempt, retry] = useState(0),
+    [saving, setSaving] = useState(false);
+  const uri = pdf?.html === html ? pdf.uri : "";
   useEffect(() => {
     if (!bill || Platform.OS === "web") return;
     let mounted = true;
     fail(false);
-    file("");
+    file(undefined);
     Print.printToFileAsync({ html })
       .then((r) => {
-        if (mounted) file(r.uri);
+        if (mounted) file({ uri: r.uri, html });
       })
       .catch(() => {
         if (mounted) fail(true);
@@ -142,24 +146,55 @@ export function Account({
       );
     }
   }
-  async function viewPdf() {
+  async function download() {
+    if (saving) return;
+    if (Platform.OS !== "android") {
+      // iOS offers Save to Files in the share dialog; web offers Save as PDF.
+      await share();
+      return;
+    }
+    if (!uri) return;
+    setSaving(true);
     try {
-      if (Platform.OS === "web") {
-        const w = window.open("", "_blank");
-        if (!w) throw Error();
-        w.document.write(html);
-        w.document.close();
-        return;
-      }
-      if (uri) await Print.printAsync({ uri });
+      const saf = FS.StorageAccessFramework;
+      const folder = await saf.requestDirectoryPermissionsAsync();
+      if (!folder.granted) return;
+      const name = p.name.trim().replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 70).replace(/^-+|-+$/g, "") || "customer";
+      const bytes = await FS.readAsStringAsync(uri, { encoding: FS.EncodingType.Base64 });
+      const destination = await saf.createFileAsync(folder.directoryUri, "RewaRoutes-" + name + "-" + from + "-" + to, "application/pdf");
+      await FS.writeAsStringAsync(destination, bytes, { encoding: FS.EncodingType.Base64 });
+      warn(t("PDF saved to selected folder.", "PDF चुने हुए फ़ोल्डर में सेव हुआ।"));
     } catch {
-      if (Platform.OS !== "ios") warn(t("Could not open PDF. Please try again.", "PDF नहीं खुला। फिर कोशिश करें।"));
+      warn(t("Could not save PDF. Please try again.", "PDF सेव नहीं हुआ। फिर कोशिश करें।"));
+    } finally {
+      setSaving(false);
     }
   }
   const contact = (url: string) =>
     Linking.openURL(url).catch(() =>
       warn(t("Could not open the app.", "ऐप नहीं खुला।")),
     );
+  if (bill) {
+    const ready = !!uri || Platform.OS === "web";
+    return (
+      <View style={{ flex: 1 }}>
+        <BillHtml html={html} />
+        <View style={s.card}>
+          {failed ? (
+            <Button label={t("PDF failed. Try again", "PDF नहीं बना। फिर कोशिश करें")} onPress={() => retry(attempt + 1)} />
+          ) : (
+            <>
+              {!ready && <Text style={s.sub}>{t("Making PDF…", "बिल बन रहा है…")}</Text>}
+              <View style={s.row}>
+                <Button label={t("Download PDF", "PDF डाउनलोड करें")} icon={Download} grow tone="outline" disabled={!ready || saving} onPress={download} />
+                <Button label={t("Share PDF", "PDF भेजें")} icon={Share2} grow tone="green" disabled={!ready || saving} onPress={share} />
+              </View>
+            </>
+          )}
+        </View>
+      </View>
+    );
+  }
   return (
     <>
       <ScrollView contentContainerStyle={s.page}>
@@ -214,7 +249,7 @@ export function Account({
           <>
             <View style={s.row}>
               <Button
-                label={t("Make bill", "बिल बनाएँ")}
+                label={t("View and Share", "बिल देखें और भेजें")}
                 grow
                 icon={ReceiptText}
                 onPress={make}
@@ -304,41 +339,7 @@ export function Account({
           </View>
         )}
       </ScrollView>
-      {bill && (
-        <View style={s.card}>
-          {failed ? (
-            <Button
-              label={t("PDF failed. Try again", "PDF नहीं बना। फिर कोशिश करें")}
-              onPress={() => retry(attempt + 1)}
-            />
-          ) : (
-            <View style={s.row}>
-            <Button
-              label={t("View PDF", "PDF देखें")}
-              icon={Eye}
-              grow
-              tone="outline"
-              disabled={!uri && Platform.OS !== "web"}
-              onPress={viewPdf}
-            />
-            <Button
-              grow
-              label={
-                Platform.OS === "web"
-                  ? t("Print or save PDF", "प्रिंट या PDF सेव करें")
-                  : uri
-                    ? t("Share bill", "बिल भेजें")
-                    : t("Making PDF…", "बिल बन रहा है…")
-              }
-              icon={Share2}
-              tone="green"
-              disabled={!uri && Platform.OS !== "web"}
-              onPress={share}
-            />
-            </View>
-          )}
-        </View>
-      )}
+
     </>
   );
 }

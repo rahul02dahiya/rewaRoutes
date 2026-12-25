@@ -313,7 +313,7 @@ export default function Index() {
                 <Button
                   grow
                   icon={ReceiptText}
-                  label={t("Make bill", "बिल बनाएँ")}
+                  label={t("View and Share", "बिल देखें और भेजें")}
                   onPress={() => go("bill", p)}
                 />
                 <Button

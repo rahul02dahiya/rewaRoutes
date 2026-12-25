@@ -503,8 +503,8 @@ export default function Index() {
               />
             )}
             <Text style={[s.head, s.flex]}>
-              {route && day !== today
-                ? t("Deliveries", "डिलीवरी")
+              Rewa : {route && day !== today
+                ? t("Deli", "डिलीवरी")
                 : names[page]}
             </Text>
             {(route || page === "customers") && (

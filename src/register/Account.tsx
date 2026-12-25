@@ -15,7 +15,6 @@ import {
   Share2,
   Milk,
   Pencil,
-  ChevronDown,
 } from "lucide-react-native";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -53,7 +52,6 @@ export function Period({ range: [from, to], set }: PeriodProps) {
     now = dayInIndia(),
     last = shift(first(now), -1);
   const [custom, toggle] = useState(from !== first(now) || to !== now);
-  const [periodOpen, setPeriodOpen] = useState(false);
   const selected = custom ? 2 : from === first(now) ? 0 : 1;
   const labels = [
     t("This month", "इस महीने"),
@@ -62,23 +60,14 @@ export function Period({ range: [from, to], set }: PeriodProps) {
   ];
   return (
     <View style={{ gap: 6 }}>
-      <Button
-        label={labels[selected]}
-        icon={ChevronDown}
-        tone="outline"
-        onPress={() => setPeriodOpen((v) => !v)}
+      <Tabs
+        active={selected}
+        labels={labels}
+        select={(i) => {
+          toggle(i === 2);
+          if (i < 2) set(i ? [first(last), last] : [first(now), now]);
+        }}
       />
-      {periodOpen && (
-        <Tabs
-          active={selected}
-          labels={labels}
-          select={(i) => {
-            toggle(i === 2);
-            if (i < 2) set(i ? [first(last), last] : [first(now), now]);
-            setPeriodOpen(false);
-          }}
-        />
-      )}
       {custom && (
         <View style={s.row}>
           <DateField value={from} set={(d) => set([d, d > to ? d : to])} />

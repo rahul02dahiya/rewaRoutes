@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "rewaRoutes",
-    "slug": "rewaRoutes",
+    "name": "Rewa Routes",
+    "slug": "rewaroutes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "rewaroutes",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
@@ -41,7 +41,8 @@
         }
       ],
       "expo-sqlite",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -50,7 +51,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "8009b1b1-247b-46e5-9cd3-7620cad381ea"
+        "projectId": "6e2bba08-fdaa-402f-a1a8-6cc3f2ba48a8"
       }
     }
   }

@@ -1,69 +1,46 @@
-# 💧 Rewa Routes - delivery app
+# Rewa Routes
 
-**Rewa Routes** is an offline-first Android React Native application designed to manage daily water camper delivery operations efficiently. Built with **Expo**, **SQLite**, and **NativeWind**.
+An offline water camper delivery register for one operator using one Android phone. Record deliveries and empty returns independently, collect payments, and share customer bills in English or Hindi.
 
-## 📱 Features
+[Developer guide](DEVELOPER_GUIDE.md) · [Technical reference](TECHNICAL_DOCS.md) · [Environment template](.env.example)
 
-### 👥 Customer Management
-- **Add Customers**: Store details like Name, Mobile, Address, Frequency, and Default Quantity.
-- **Contacts Integration**: Option to save new customers directly to your device's phonebook.
-- **Soft Delete**: Remove customers from the active view without losing historical data.
-- **Profile View**: View detailed customer information and delivery history.
+## Daily use
 
-### 🚚 Delivery Dashboard
-- **Daily Workflow**: View a list of all customers for the current day.
-- **Status Indicators**:
-  - ⏳ **Pending**: Not yet delivered.
-  - ✅ **Delivered**: Delivery recorded for today.
-- **One-Tap Delivery**: Quickly mark a delivery as complete.
-- **Date Navigation**: Easily switch between "Today", "Yesterday", or any past date using the navigation arrows.
-- **Search**: Filter customers by name or mobile number.
-- **Optimized Performance**: Uses `@shopify/flash-list` for smooth scrolling even with large lists.
+Use **Add customer** in the top bar of Today or Customers. On narrow screens the same button shows a person-plus icon and **Add**. Scroll through the form as needed. **Save customer** stays at the bottom. Tap an underlined customer name to open their history.
 
-### 📊 Analytics & History
-- **Monthly Stats**: View total deliveries and total quantity for the current month per customer.
-- **History Log**: Chronological list of all past deliveries.
+| Screen | What to do |
+| --- | --- |
+| **Today** | See scheduled stops, tap **Delivered** for the usual quantity, or change the quantities. Tap **Return** to collect empties separately. Tap the camper count to see who holds them. |
+| **Customers** | Add or edit a customer, set delivery days and price per camper, and open their history. Archived customers keep their records. |
+| **Bills** | Filter by due, paid or credit. Choose a period, tap **Got paid** to enter an amount, or **Make bill** to preview and share a PDF. |
+| **Settings** | Choose English or हिन्दी, set the business details printed on bills, import or export customers, and connect Google Drive. |
 
-## 🛠️ Tech Stack
+For example, delivering two campers at ₹40 each adds ₹80. Collecting ₹50 leaves ₹30 due. If one empty comes back later, the customer still owes ₹30 and has one camper, assuming they started with none.
 
-| Component | Technology |
-|-----------|------------|
-| **Framework** | Expo (React Native) |
-| **Language** | TypeScript |
-| **State Management** | Redux Toolkit |
-| **Database** | Expo SQLite (Local, Offline-first) |
-| **Styling** | NativeWind (Tailwind CSS) |
-| **Navigation** | Expo Router |
-| **Lists** | FlashList (Shopify) |
-| **Date Handling** | Day.js |
+## Where the records live
 
-## 🚀 Getting Started
+- The Android register starts empty in `rewa-register-v1.db`. The old `rewaRoutes.db` is left untouched. No legacy records or demo customers are imported.
+- Google Drive backup is optional. On a replacement phone, connect the same Google account and use **Find backups** before entering new records. Restore replaces the local register.
+- A customer CSV contains active customers and current camper counts. Only a full backup includes delivery and payment history.
+- The register belongs to the phone. Switching Google accounts leaves the same local data in place and can copy it to the new account. Use one operator and one trusted backup account per installation.
 
-### Prerequisites
-- Node.js installed.
-- Expo Go app on your Android device (or Android Emulator).
+## Run from source
 
-### Installation
+Use Node.js 24 and npm. The project requires no `.env` file. For a quick browser preview with separate browser storage, run these commands from the repository root.
 
-1. **Clone the repository** (if applicable) or navigate to the project folder.
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
+```sh
+npm ci
+npm run web
+```
 
-3. **Start the development server**:
-   ```bash
-   npx expo start
-   ```
+Use an [EAS Cloud development build](DEVELOPER_GUIDE.md#android-development-with-eas-cloud) for Android testing. An older development client may lack the native modules used by this version. The browser preview cannot validate Google Drive, Android SQLite or native sharing.
 
-4. **Run on Android**:
-   - Scan the QR code with the **Expo Go** app on your Android phone.
-   - OR press `a` in the terminal to run on a connected emulator.
+## Checks
 
-## 📂 Project Structure
+```sh
+npm test
+npx tsc --noEmit
+npm run lint
+```
 
-- **app/**: Expo Router screens and layouts.
-- **src/components/**: Reusable UI components (Input, Button, CustomerCard).
-- **src/services/**: Business logic and Database interactions (db, customer, delivery).
-- **src/store/**: Redux slices and store configuration.
-- **src/constants/**: Theme tokens and configuration.
+See the [developer guide](DEVELOPER_GUIDE.md) for Google sign-in setup, CSV examples and device checks. The [technical reference](TECHNICAL_DOCS.md) covers storage, billing and backup behavior.

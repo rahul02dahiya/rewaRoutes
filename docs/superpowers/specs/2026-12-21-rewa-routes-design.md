@@ -38,15 +38,15 @@ Tap History on a route row or a customer's name in Customers to see their passbo
 
     Ramesh Kumar                    Call · WhatsApp
     This month · 1–21 Dec          2 with customer
-    Previous balance                           ₹0
+    Last month’s dues                           ₹0
     30 campers delivered                   ₹1,200
-    Payments received                        ₹750
-    Balance due                              ₹450
-    [ Generate bill ]           [ Record payment ]
+    Paid so far                        ₹750
+    Still due                              ₹450
+    [ Make bill ]           [ Got paid ]
     21 Dec   2 × ₹40    2 returned            ₹80
     20 Dec   Payment received               −₹250
 
-- Bills opens a searchable list of balances with Due, Settled and Credit filters. Show the month, opening balance, new charges, payments and closing balance. Label earlier periods “As of [date]”. Provide Generate bill directly on each row and in the passbook. Always show the period before generation.
+- Bills opens a searchable list of balances with Due, Settled and Credit filters. Show the month, opening balance, new charges, payments and closing balance. Label earlier periods “As of [date]”. Provide Make bill directly on each row and in the passbook. Always show the period before generation.
 - A single tap generates a local PDF preview, even offline. Include the business name and phone from Settings, customer, dates, daily quantities and rates, returns, payments and totals. Use Rewa Routes as the default heading and omit an unset business phone. Share via the Android share sheet, including WhatsApp when available. The owner chooses the recipient. Never automatically send a bill. PDF failure leaves the on-screen statement usable. Offer Retry.
 - A bill is a dated account statement. Regenerating one never creates a new charge. Recalculate from the same ledger as the screen. Include the generation date so corrected statements can be distinguished. No tax invoicing, payment gateway or automatic collections in this release.
 
@@ -54,7 +54,7 @@ Tap History on a route row or a customer's name in Customers to see their passbo
 
 Keep Expo, React Native, NativeWind, Redux and SQLite. Initialize and migrate the database once before screens or backup workers use it. Use SQLite transactions as the source of truth and refresh Redux after commits.
 
-- Store amounts as integer paise. Snapshot the per-camper rate on each delivery. A customer price change affects future entries only. Show the rate for backdated entries and allow correction. Keep a dated payment ledger per customer with positive amounts, partial payments, advances and traceable corrections. Record payment defaults to the current due amount and today. Allow editing the amount and date, and confirm any overpayment as credit. Derive status from the balance.
+- Store amounts as integer paise. Snapshot the per-camper rate on each delivery. A customer price change affects future entries only. Show the rate for backdated entries and allow correction. Keep a dated payment ledger per customer with positive amounts, partial payments, advances and traceable corrections. Got paid opens a blank amount field for today and asks “How much did they pay?” Show the remaining balance as they type and offer Paid in full to fill in the outstanding amount. Allow editing the amount and date, and confirm any overpayment as credit. Derive status from the balance.
 - Opening balance is all earlier charges less earlier payments, including any agreed opening adjustment. Closing balance adds period charges and deducts period payments. Display negative amounts as credit. Keep inventory separate from money.
 
 ### Campers with customers
@@ -67,6 +67,13 @@ Keep Expo, React Native, NativeWind, Redux and SQLite. Initialize and migrate th
 
 - Create a new, versioned SQLite database in a separate file. Leave the old demo file untouched and excluded from the live app and backups. No legacy import or automatic sample data. On an empty phone, show Add first customer and Restore a backup. Never reset the new database on restart, update or date change. Future schema upgrades preserve all live records.
 
+## Settings and customer lists
+
+- Open Settings from the gear. Put English and हिन्दी at the top, apply the choice immediately and remember it on this phone. Use “Got paid” / “पैसे मिले” in the customer account and Bills. Save only after an explicit tap on Save payment.
+- Keep Import customers, Export customers and Download sample CSV exclusively under Settings → Customer list. Keep Google Drive backup separately accessible below them.
+- Provide a sample UTF-8 CSV. Use the same columns for import and export in both languages. Include name, mobile, address, usual delivery quantity, price per camper and campers currently with the customer. The last count becomes the opening count for new customers without creating charges. Default new schedules to daily from today. Exclude transactions, payments and bills. For full recovery use the Google Drive backup.
+- Before adding anyone, preview valid rows, flag invalid rows by line and skip mobile numbers already present or repeated in this file. Never overwrite a customer. Require confirmation of how many will be added. Apply the accepted rows together, update the route and camper counts and queue backup. Warn that exported files contain private customer details.
+
 ## Backup and recovery
 
 **Approaches.** The owner chose Google Drive because one person needs recovery on another phone. A MongoDB backup service would require a hosted API and account management. Live multi-phone sync would also require conflict resolution. Both remain outside this release.
@@ -78,6 +85,8 @@ Keep Expo, React Native, NativeWind, Redux and SQLite. Initialize and migrate th
 5. Disconnect stops future uploads and leaves local data intact. Explain that changes since the last successful backup are only on this phone and that deleting Drive app data removes cloud recovery. No Drive access is required for regular use.
 
 ## Release checks
+
+- Check both languages across restarts, full and partial payments, CSV round trips with Hindi names and quoted addresses, repeated numbers, missing fields, malformed rows, cancel and failure without partial writes.
 
 - An owner can add a customer, deliver, undo, record a partial payment, find history and generate a bill without training. Test Hindi and English on a small Android screen with large text. Check the PDF offline, including Devanagari names and multi-page histories.
 - Test ₹40 × 2, a ₹50 payment and a later rate change. The original charge stays ₹80 and ₹30 carries forward. Check excess payments, corrections, month boundaries, empty-only returns, duplicate taps and schedule changes.

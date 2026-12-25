@@ -56,19 +56,28 @@ import {
 } from "../src/register/ui";
 import { Editor } from "../src/register/Forms";
 import { Account, Period } from "../src/register/Account";
+import { periodOnNavigate, periodRange, thisMonth, type PeriodSelection } from "../src/register/period";
 import { Preferences, useBackup } from "../src/register/Preferences";
 
 type Page =
   "today" | "customers" | "bills" | "held" | "history" | "bill" | "settings";
-type Screen = { page: Page; id?: string };
+type Screen = { page: Page; id?: string; period?: PeriodSelection };
 export default function Index() {
   const book = useSelector((x: RootState) => x.book);
   const revision = useSelector((x: RootState) => x.revision);
   const [stack, nav] = useState<Screen[]>([{ page: "today" }]);
-  const { page, id } = stack[stack.length - 1];
+  const { page, id, period: screenPeriod } = stack[stack.length - 1];
   const [today, setToday] = useState(dayInIndia),
     [day, setDay] = useState(today);
-  const [range, period] = useState<[string, string]>([first(today), today]);
+  const [billsPeriod, setBillsPeriod] = useState<PeriodSelection>(thisMonth);
+  const selection = page === "bills" ? billsPeriod : screenPeriod ?? thisMonth;
+  const range = useMemo(() => periodRange(selection, today), [selection, today]);
+  const setPeriod = (value: PeriodSelection) => {
+    if (page === "bills") setBillsPeriod(value);
+    else nav((screens) => screens.map((screen, i) =>
+      i === screens.length - 1 ? { ...screen, period: value } : screen
+    ));
+  };
   const [query, search] = useState(""),
     [filter, select] = useState(0),
     [form, edit] = useState<Form>();
@@ -95,7 +104,6 @@ export default function Index() {
       if (now !== today) {
         setToday(now);
         if (day === today) setDay(now);
-        if (range[1] === today) period([first(now), now]);
       }
     };
     const interval = setInterval(refresh, 60000);
@@ -106,7 +114,7 @@ export default function Index() {
       clearInterval(interval);
       listener.remove();
     };
-  }, [today, day, range]);
+  }, [today, day]);
   useEffect(() => {
     if (!toast) return;
     const h = setTimeout(
@@ -117,11 +125,10 @@ export default function Index() {
   }, [toast]);
   function go(next: Page, c?: Customer) {
     const root = ["today", "customers", "bills"].includes(next);
-    const screen = { page: next, id: c?.id };
+    const screen: Screen = { page: next, id: c?.id, period: periodOnNavigate(page, next, selection) };
     nav(root ? [screen] : [...stack, screen]);
     select(0);
     search("");
-    if (root || next === "history") period([first(today), today]);
     if (next === "today") setDay(today);
   }
   const back = useCallback(() => {
@@ -392,7 +399,7 @@ export default function Index() {
           </View>
         </>
       )}
-      {bills && <Period range={range} set={period} />}
+      {bills && <Period value={selection} set={setPeriod} today={today} />}
       {(held || bills) && (
         <View style={[s.card, s.between]}>
           <Text style={[s.sub, s.flex]}>
@@ -536,8 +543,9 @@ export default function Index() {
               key={page + id}
               p={active}
               book={book}
-              range={range}
-              set={period}
+              value={selection}
+              set={setPeriod}
+              today={today}
               bill={page === "bill"}
               make={() => go("bill", active)}
               edit={edit}

@@ -23,10 +23,8 @@ import * as FS from "expo-file-system/legacy";
 import { BillHtml } from "./BillHtml";
 import {
   summary,
-  dayInIndia,
   rs,
   first,
-  shift,
   type Customer,
   type Book,
 } from "./model";
@@ -45,17 +43,16 @@ import {
   type Form,
 } from "./ui";
 import { statement } from "./statement";
+import { choosePeriod, periodRange, periodTab, type PeriodSelection } from "./period";
 
 type PeriodProps = {
-  range: [string, string];
-  set: (range: [string, string]) => void;
+  value: PeriodSelection;
+  today: string;
+  set: (selection: PeriodSelection) => void;
 };
-export function Period({ range: [from, to], set }: PeriodProps) {
-  const t = useT(),
-    now = dayInIndia(),
-    last = shift(first(now), -1);
-  const [custom, toggle] = useState(from !== first(now) || to !== now);
-  const selected = custom ? 2 : from === first(now) ? 0 : 1;
+export function Period({ value, today, set }: PeriodProps) {
+  const t = useT();
+  const [from, to] = periodRange(value, today);
   const labels = [
     t("This month", "इस महीने"),
     t("Last month", "पिछले महीने"),
@@ -64,18 +61,15 @@ export function Period({ range: [from, to], set }: PeriodProps) {
   return (
     <View style={{ gap: 6 }}>
       <Tabs
-        active={selected}
+        active={periodTab(value)}
         labels={labels}
-        select={(i) => {
-          toggle(i === 2);
-          if (i < 2) set(i ? [first(last), last] : [first(now), now]);
-        }}
+        select={(i) => set(choosePeriod(value, i, today))}
       />
-      {custom && (
+      {value.mode === "custom" && (
         <View style={s.row}>
-          <DateField value={from} set={(d) => set([d, d > to ? d : to])} />
+          <DateField value={from} set={(d) => set({ mode: "custom", range: [d, d > to ? d : to] })} />
           <Text>–</Text>
-          <DateField value={to} set={(d) => set([d < from ? d : from, d])} />
+          <DateField value={to} set={(d) => set({ mode: "custom", range: [d < from ? d : from, d] })} />
         </View>
       )}
     </View>
@@ -84,7 +78,8 @@ export function Period({ range: [from, to], set }: PeriodProps) {
 export function Account({
   p,
   book,
-  range,
+  value,
+  today,
   set,
   bill,
   make,
@@ -97,8 +92,7 @@ export function Account({
   edit: (f: Form) => void;
 }) {
   const t = useT(),
-    [from, to] = range,
-    today = dayInIndia();
+    [from, to] = periodRange(value, today);
   const x = summary(p, book.entries, from, to),
     current = summary(p, book.entries, first(today), today);
   const html = useMemo(
@@ -232,7 +226,7 @@ export function Account({
             </>
           )}
         </View>
-        {!bill && <Period range={range} set={set} />}
+        {!bill && <Period value={value} set={set} today={today} />}
         <View style={s.card}>
           <Text style={s.sub}>
             {short(from, book.hi)} – {short(to, book.hi)}

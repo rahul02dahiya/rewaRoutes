@@ -15,7 +15,7 @@ export type Profile={
 };
 export type Driver={id:string;name:string};
 export type Registration={id:string;name:string;mobile:string;address:string;version:number};
-export type Snapshot={day:string;cursor?:number;orders:Order[];customers?:Profile[];drivers?:Driver[];registrations?:Registration[]};
+export type Snapshot={day:string;cursor?:number;orders:Order[];customers?:Profile[];drivers?:Driver[];registrations?:Registration[];pendingOrders?:Order[]};
 type Target={id:string;version:number};
 type CommandData =
   | {kind:"registration.approve"|"registration.reject"|"order.accept"|"order.reject"|"order.cancel";payload:Target}
@@ -26,12 +26,16 @@ type CommandData =
   | {kind:"order.bulk_assign";payload:{day:string;driverId:string;targets:Target[]}}
   | {kind:"order.deliver";payload:Target&{returned:number}}
   | {kind:"entry.return";payload:{customerId:string;day:string;returned:number}}
-  | {kind:"entry.payment";payload:{customerId:string;day:string;amountPaise:number;mode:"cash"|"upi"}};
+  | {kind:"entry.payment";payload:{customerId:string;day:string;amountPaise:number;mode:"cash"|"upi"}}
+  | {kind:"entry.void";payload:Target&{reason:string}}
+  | {kind:"entry.correct_delivery";payload:Target&{reason:string;qty:number;returned:number}}
+  | {kind:"entry.correct_return";payload:Target&{reason:string;returned:number}}
+  | {kind:"entry.correct_payment";payload:Target&{reason:string;amountPaise:number;mode:"cash"|"upi"}};
 export type Command=CommandData&{opId:string};
 export type QueueItem={id:string;day:string;commands:Command[];status:"pending"|"conflict";message:string|null};
 export type History={
   customer:Profile;from:string;to:string;
-  entries:{id:string;order_id:string|null;day:string;kind:"delivery"|"return"|"payment";qty:number;returned:number;rate_paise:number;amount_paise:number;payment_mode:"cash"|"upi"|null;version:number}[];
+  entries:{id:string;order_id:string|null;day:string;kind:"delivery"|"return"|"payment";qty:number;returned:number;rate_paise:number;amount_paise:number;payment_mode:"cash"|"upi"|null;version:number;corrects_id:string|null}[];
   totals:{charges_paise:number;payments_paise:number;delivered:number;returned:number};nextOffset:number|null;
 };
 export const blank=(day:string):Snapshot=>({day,orders:[]});

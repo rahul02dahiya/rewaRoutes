@@ -63,7 +63,7 @@ export async function history(c:Context<AppEnv>){
   if(!profile)throw new ApiError(404,"not_found","Customer not found.");
   const offset=z.coerce.number().int().min(0).max(100000).safeParse(c.req.query("offset")??0);
   if(!offset.success)throw new ApiError(400,"invalid_details","Check the page.");
-  const result=await db.prepare(`SELECT id,order_id,day,kind,qty,returned,rate_paise,amount_paise,payment_mode,version
+  const result=await db.prepare(`SELECT id,order_id,day,kind,qty,returned,rate_paise,amount_paise,payment_mode,version,corrects_id
     FROM entries WHERE customer_id=? AND day BETWEEN ? AND ? AND voided_at IS NULL ORDER BY day DESC,id LIMIT 101 OFFSET ?`)
     .bind(customerId,start,end,offset.data).all();
   const entries=result.results.slice(0,100);
@@ -87,9 +87,10 @@ export async function snapshot(c:Context<AppEnv>){
   ];
   if(p.role==="owner")statements.push(db.prepare(profiles+" ORDER BY c.name"),
     db.prepare("SELECT id,name FROM users WHERE role='driver' AND state='active' ORDER BY name"),
-    db.prepare("SELECT u.id,u.name,u.mobile,u.version,c.address FROM users u JOIN customers c ON c.user_id=u.id WHERE u.state='pending' AND u.role='customer'"));
+    db.prepare("SELECT u.id,u.name,u.mobile,u.version,c.address FROM users u JOIN customers c ON c.user_id=u.id WHERE u.state='pending' AND u.role='customer'"),
+    db.prepare("SELECT o.id,o.customer_id,o.day,o.qty,o.type,o.status,o.assigned_driver_id,o.version,c.name AS customer_name,c.address,c.mobile FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.status='pending' ORDER BY o.day,c.name LIMIT 500"));
   const results=await db.batch(statements);
   const cursor=Number((results[0].results[0] as {cursor:number}).cursor);
   // Always provide a scoped replacement, even if cursor unchanged: caller may have picked a different day.
-  return c.json({cursor,day,orders:results[1].results,...(p.role==="owner"?{customers:results[2].results,drivers:results[3].results,registrations:results[4].results}:{})});
+  return c.json({cursor,day,orders:results[1].results,...(p.role==="owner"?{customers:results[2].results,drivers:results[3].results,registrations:results[4].results,pendingOrders:results[5].results}:{})});
 }

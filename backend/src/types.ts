@@ -5,6 +5,8 @@ export type Env = {
   AUTH_SECRET: string;
   BUSINESS_NAME: string;
   BUSINESS_UPI: string;
+  FCM_ENABLED?: string;
+  FCM_SERVICE_ACCOUNT_JSON?: string;
 };
 export type Principal = {
   id: string;

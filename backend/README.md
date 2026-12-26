@@ -47,8 +47,29 @@ profiles. All values are bound parameters; integer paise and actual recorded
 rate are preserved.
 
 ## Deliberately not release-ready yet
-Device token endpoints/FCM dispatcher and monthly bill notifications, ledger
-void/correction workflow, owner-created legacy profiles and verified migration,
-offline mobile integration, production auth benchmarking/rate-limit review,
+FCM project setup, actual scheduled delivery/Android receipt testing,
+owner-created legacy profiles and verified migration,
+production auth benchmarking/rate-limit review,
 real Android signing and end-to-end testing remain release gates. The full
 scope is in ../plan-beta. Do not deploy this package or connect production data.
+
+### Corrections, bulk assignment and FCM (development source)
+- `order.bulk_assign` accepts one date, one active driver and up to 200 explicit
+  {id,version} targets: the entire update and notification outbox commit or roll
+  back together. Retrying its UUID cannot repeat changes.
+- Owner correction commands `entry.correct_delivery`, `entry.correct_return`,
+  `entry.correct_payment` and `entry.void` require current entry version and a
+  reason. The original record stays in D1; delivery correction uses the original
+  rate, and invalid return balances roll back. Voiding a delivery cancels its
+  historical order, so a recurring occurrence is not regenerated.
+- POST /devices/register and /devices/deactivate use the authenticated
+  installation from the session, not user-supplied account/device IDs.
+- FCM is disabled by default. Its scheduled handler is not configured in the
+  local Wrangler file. An independently authorized deployment must supply
+  FCM_ENABLED=true and FCM_SERVICE_ACCOUNT_JSON as a server-side Worker secret,
+  then configure a short bounded schedule and Firebase project. Never commit a
+  service account private key or real installation token. Notifications carry
+  generic text, not personal details or balances; monthly totals are calculated
+  live in the authenticated app. Delivery retries are per-device, with bounded
+  leases and terminal failure for invalid tokens. FCM real sends/receipt on
+  Android are unverified and must be tested with authorized synthetic devices.

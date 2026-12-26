@@ -25,9 +25,20 @@ production Google Drive backup to Beta.
    All rows are revalidated by version/day/status and the target driver's role.
 
 ## Known release gates
-FCM device lifecycle/dispatcher and monthly bill notifications, ledger
-correction/void capabilities, richer owner/customer profile editing and verified
+Live FCM setup/delivery and physical Android notification tests, richer owner/customer profile editing and verified
 legacy migration, full Hindi parity/nomenclature review, production auth CPU
 benchmark, independent security review and physical Android testing remain.
 The UI is a development preview, not a migration or replacement of the
 existing installed register. No production deployment or data migration.
+
+## Optional notifications
+The app asks for notification permission only on an explicit tap, uses native
+Android FCM tokens, re-registers rotated tokens, and deactivates the installation
+on logout or opt-out. Add the authorized Firebase project's Android
+google-services configuration and real Worker secret separately during a pilot;
+none is included in this branch. The backend scheduled job is disabled without
+explicit configuration. First-of-month IST creates a single previous-month
+notification event per approved customer without a stored bill; it tells the
+customer to open the app rather than exposing financial balances on a lock screen.
+Payments and return/delivery records can be corrected by the owner with a reason;
+the original record stays in the ledger for audit.

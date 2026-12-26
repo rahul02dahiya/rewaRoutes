@@ -64,10 +64,10 @@ export async function signIn(c:Context<AppEnv>){
   await authLimit(c,"login",data.mobile);
   const user=await c.env.DB.prepare("SELECT * FROM users WHERE mobile=?").bind(data.mobile).first<User>();
   const valid=await verifyPassword(data.password,user?.password_hash??"");
-  if(!user||!valid||user.state==="disabled") throw AUTH_FAILED();
+  if(!user||!valid||(user.state==="disabled"&&user.role!=="customer")) throw AUTH_FAILED();
   const sessionId=crypto.randomUUID(),token=randomToken();
   const inserted=await c.env.DB.prepare(`INSERT INTO sessions(id,user_id,refresh_hash,expires_at,device,family)
-    SELECT ?,id,?,?,?,? FROM users WHERE id=? AND state IN ('pending','active') AND password_hash=? RETURNING id`)
+    SELECT ?,id,?,?,?,? FROM users WHERE id=? AND (state IN ('pending','active') OR role='customer') AND password_hash=? RETURNING id`)
     .bind(sessionId,tokenHash(token),Date.now()+30*86400_000,data.device,sessionId,user.id,user.password_hash).first();
   if(!inserted) throw AUTH_FAILED();
   return c.json(reply(c.env,user,sessionId,token));
@@ -77,10 +77,10 @@ export async function rotate(c:Context<AppEnv>){
   requireSecret(c.env);
   const token=randomToken(),now=Date.now();
   const session=await c.env.DB.prepare(`UPDATE sessions SET refresh_hash=? WHERE refresh_hash=? AND revoked_at IS NULL
-      AND expires_at>? AND EXISTS(SELECT 1 FROM users WHERE users.id=sessions.user_id AND state IN ('pending','active'))
+      AND expires_at>? AND EXISTS(SELECT 1 FROM users WHERE users.id=sessions.user_id AND (state IN ('pending','active') OR role='customer'))
       RETURNING id,user_id`).bind(tokenHash(token),tokenHash(data.refreshToken),now).first<{id:string;user_id:string}>();
   if(!session) throw new ApiError(401,"session_expired","Please sign in again.");
-  const user=await c.env.DB.prepare("SELECT * FROM users WHERE id=? AND state IN ('pending','active')").bind(session.user_id).first<User>();
+  const user=await c.env.DB.prepare("SELECT * FROM users WHERE id=? AND (state IN ('pending','active') OR role='customer')").bind(session.user_id).first<User>();
   if(!user) throw new ApiError(401,"session_expired","Please sign in again.");
   return c.json(reply(c.env,user,session.id,token));
 }
@@ -91,13 +91,13 @@ export const authenticate:MiddlewareHandler<AppEnv>=async (c,next)=>{
   if(!token) throw new ApiError(401,"session_expired","Please sign in again.");
   const user=await c.env.DB.prepare(`SELECT u.id,u.name,u.mobile,u.role,u.state,s.id AS sessionId FROM sessions s
     JOIN users u ON u.id=s.user_id WHERE s.id=? AND u.id=? AND s.revoked_at IS NULL AND s.expires_at>?
-      AND u.state IN ('pending','active')`).bind(token.session,token.user,Date.now()).first<Principal>();
+      AND (u.state IN ('pending','active') OR u.role='customer')`).bind(token.session,token.user,Date.now()).first<Principal>();
   if(!user) throw new ApiError(401,"session_expired","Please sign in again.");
   c.set("principal",user);
   await next();
 };
 export const active:MiddlewareHandler<AppEnv>=async (c,next)=>{
-  if(c.get("principal").state!=="active") throw new ApiError(403,"waiting_approval","Waiting for owner approval.");
+  if(c.get("principal").state!=="active") throw new ApiError(403,"waiting_approval",c.get("principal").state==="disabled"?"Contact the owner about your account.":"Waiting for owner approval.");
   await next();
 };
 export function only(principal:Principal,...roles:Role[]){

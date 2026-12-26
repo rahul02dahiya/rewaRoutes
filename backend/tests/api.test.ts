@@ -6,6 +6,7 @@ import { app } from "../src/index";
 import { hashPassword } from "../src/crypto";
 import { todayIndia } from "../src/queries";
 import type { Env } from "../src/types";
+import { dispatchPending,enqueueMonthly,notificationBody,notificationJob,previousMonth } from "../src/notifications";
 
 // SQLite test adapter for the D1 subset used by this API; atomic batch matches
 // SQLite transaction semantics. Local Wrangler migration is a separate check.
@@ -13,6 +14,8 @@ function makeDb(){
   const sql=new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../migrations/0001_beta.sql",import.meta.url),"utf8"));
   sql.exec(readFileSync(new URL("../migrations/0002_bulk_assignment.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("../migrations/0003_corrections_notifications.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("../migrations/0004_stale_rate_guard.sql",import.meta.url),"utf8"));
   class Statement {
     private params:SQLInputValue[]=[];
     constructor(private query:string){}
@@ -115,6 +118,8 @@ test("Beta API role isolation, approval, assignments, atomic ledger and retries"
   }
   list=(await request("/orders?day="+day,"GET",undefined,owner)).data.orders;
   const extras=list.filter((o:any)=>o.type==="emergency");assert.equal(extras.length,2);
+  assert.equal((await request("/sync/bootstrap?day="+day,"GET",undefined,owner)).data.pendingOrders.length,2);
+  assert.equal("pendingOrders" in (await request("/sync/bootstrap?day="+day,"GET",undefined,driver)).data,false);
   for(const extra of extras){
     assert.equal((await command(owner,"order.accept",{id:extra.id,version:extra.version})).status,200);
   }
@@ -152,6 +157,31 @@ test("Beta API role isolation, approval, assignments, atomic ledger and retries"
   assert.equal(history.customer.held,2);
   assert.equal((await command(owner,"entry.return",{customerId:profile.id,day:DAY,returned:3})).status,409);
   assert.equal((await command(owner,"entry.return",{customerId:profile.id,day:DAY,returned:1})).status,200);
+  const delivery=history.entries.find((e:any)=>e.kind==="delivery");
+  const reason="Verified actual count";
+  assert.equal((await command(driver,"entry.correct_delivery",{id:delivery.id,version:delivery.version,qty:3,returned:1,reason})).status,403);
+  assert.equal((await command(owner,"entry.correct_delivery",{id:delivery.id,version:delivery.version,qty:1,returned:100,reason})).status,409);
+  assert.equal(sql.prepare("SELECT voided_at FROM entries WHERE id=?").get(delivery.id)?.voided_at,null);
+  const correctOp=crypto.randomUUID(),correctPayload={id:delivery.id,version:delivery.version,qty:3,returned:1,reason};
+  assert.equal((await command(owner,"entry.correct_delivery",correctPayload,correctOp)).status,200);
+  assert.equal((await command(owner,"entry.correct_delivery",correctPayload,correctOp)).status,200);
+  assert.equal(sql.prepare("SELECT rate_paise FROM entries WHERE id=?").get(correctOp)?.rate_paise,4000);
+  assert.equal(sql.prepare("SELECT correction_reason FROM entries WHERE id=?").get(delivery.id)?.correction_reason,reason);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM entries WHERE kind='delivery' AND voided_at IS NULL").get()?.n,2);
+  const paymentEntry=history.entries.find((e:any)=>e.kind==="payment");
+  assert.equal((await command(owner,"entry.void",{id:paymentEntry.id,version:paymentEntry.version,reason:"Duplicate confirmation"})).status,200);
+  assert.equal((await request("/customers/"+profile.id+"/history?from="+day+"&to="+day,"GET",undefined,customer)).data.totals.payments_paise,0);
+  const orderId=crypto.randomUUID();
+  await command(owner,"order.extra",{customerId:profile.id,day:DAY,qty:1},orderId);
+  await command(owner,"order.accept",{id:orderId,version:1});
+  await command(owner,"order.assign",{id:orderId,version:2,driverId:"driver"});
+  const beforeRate=(await request("/customers","GET",undefined,owner)).data.customers[0];
+  assert.equal((await command(owner,"customer.rate",{id:profile.id,version:beforeRate.version,ratePaise:5500})).status,200);
+  assert.equal((await command(driver,"order.deliver",{id:orderId,version:3,returned:0})).status,409);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM entries WHERE order_id=?").get(orderId)?.n,0);
+  assert.equal((await request("/devices/register","POST",{token:"fake-device-token-customer-123456789"},customer)).status,200);
+  assert.equal((await request("/devices/register","POST",{token:"fake-device-token-customer-123456789"},driver)).status,200);
+  assert.equal(sql.prepare("SELECT user_id FROM device_tokens WHERE token='fake-device-token-customer-123456789'").get()?.user_id,"driver");
 
   await request("/auth/register","POST",{...registration,mobile:"9000000005"});
   const other=(await request("/registrations","GET",undefined,owner)).data.registrations[0];
@@ -165,5 +195,37 @@ test("Beta API role isolation, approval, assignments, atomic ledger and retries"
   assert.equal("registrations" in driverSnapshot,false);
   assert.equal((await request("/auth/logout","POST",{},customer)).status,200);
   assert.equal((await request("/customers","GET",undefined,customer)).status,401);
+  assert.equal(sql.prepare("SELECT active FROM device_tokens WHERE user_id='driver'").get()?.active,1);
+  sql.close();
+});
+
+
+test("notification targets deduplicate per device, retry safely, deactivate invalid tokens and calculate month boundaries",async()=>{
+  const {db,sql}=makeDb();
+  const user="monthly-user";
+  sql.prepare("INSERT INTO users(id,name,mobile,password_hash,role,state) VALUES(?,?,?,?,?,?)").run(user,"Synthetic monthly","+919000000099","test-only","customer","active");
+  sql.prepare("INSERT INTO customers(id,user_id,name,address,active) VALUES(?,?,?,?,1)").run("monthly-customer",user,"Synthetic","Fictional address");
+  sql.prepare("INSERT INTO device_tokens(user_id,device_id,token) VALUES(?,?,?)").run(user,"device1","device-token-1");
+  sql.prepare("INSERT INTO device_tokens(user_id,device_id,token) VALUES(?,?,?)").run(user,"device2","device-token-2");
+  assert.equal(previousMonth("2027-01-01"),"2026-12");
+  const now=Date.parse("2026-12-31T19:00:00Z");
+  await enqueueMonthly(db,now);await enqueueMonthly(db,now);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM notification_outbox").get()?.n,1);
+  assert.equal(sql.prepare("SELECT reference_id FROM notification_outbox").get()?.reference_id,"2026-12");
+  const sent:string[]=[];
+  await dispatchPending(db,async event=>{
+    sent.push(event.token);
+    assert.equal(notificationBody(event.type),"Your previous month's bill is ready.");
+    return event.token==="device-token-1"?"sent":"retry";
+  },now);
+  assert.equal(sent.length,2);
+  await dispatchPending(db,async event=>{sent.push(event.token);return "sent";},now+10);
+  assert.equal(sent.length,2);
+  await dispatchPending(db,async event=>{sent.push(event.token);return "unregistered";},now+121_000);
+  assert.deepEqual(sent,["device-token-1","device-token-2","device-token-2"]);
+  assert.equal(sql.prepare("SELECT active FROM device_tokens WHERE device_id='device2'").get()?.active,0);
+  assert.equal(sql.prepare("SELECT status FROM notification_outbox").get()?.status,"sent");
+  // Disabled configuration makes no network calls and does not create events.
+  await notificationJob({DB:db,AUTH_SECRET:secret,BUSINESS_NAME:"Test",BUSINESS_UPI:""});
   sql.close();
 });

@@ -16,6 +16,7 @@ const returned=z.number().int().min(0).max(1000);
 const base=z.object({opId:z.string().uuid()});
 const tagged=(kind: string, payload: z.ZodType) => base.extend({kind:z.literal(kind),payload}).strict();
 const target=z.object({id,version}).strict();
+const correction=target.extend({reason:z.string().trim().min(3).max(300)}).strict();
 export const command=z.union([
  tagged("registration.approve",target),tagged("registration.reject",target),
  tagged("customer.rate",target.extend({ratePaise:z.number().int().min(0).max(10000000)}).strict()),
@@ -26,6 +27,10 @@ export const command=z.union([
  tagged("order.bulk_assign",z.object({driverId:id,day,targets:z.array(target).min(1).max(200).refine(v=>new Set(v.map(t=>t.id)).size===v.length)}).strict()),
  tagged("order.deliver",target.extend({returned}).strict()),
  tagged("entry.return",z.object({customerId:id,day,returned:returned.min(1)}).strict()),
- tagged("entry.payment",z.object({customerId:id,day,amountPaise:z.number().int().min(1).max(1000000000),mode:z.enum(["cash","upi"])}).strict())
+ tagged("entry.payment",z.object({customerId:id,day,amountPaise:z.number().int().min(1).max(1000000000),mode:z.enum(["cash","upi"])}).strict()),
+ tagged("entry.void",correction),
+ tagged("entry.correct_delivery",correction.extend({qty,returned}).strict()),
+ tagged("entry.correct_return",correction.extend({returned:returned.min(1)}).strict()),
+ tagged("entry.correct_payment",correction.extend({amountPaise:z.number().int().min(1).max(1000000000),mode:z.enum(["cash","upi"])}).strict())
 ]);
 export type Command = z.infer<typeof command>;

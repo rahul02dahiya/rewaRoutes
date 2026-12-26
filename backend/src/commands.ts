@@ -5,7 +5,7 @@ import { ApiError, type AppEnv,type Principal } from "./types";
 import { command,type Command } from "./validation";
 import { todayIndia } from "./queries";
 
-const ownerCommands=new Set(["registration.approve","registration.reject","customer.rate","order.accept","order.reject","order.assign","order.bulk_assign","entry.payment"]);
+const ownerCommands=new Set(["registration.approve","registration.reject","customer.rate","order.accept","order.reject","order.assign","order.bulk_assign","entry.payment","entry.void","entry.correct_delivery","entry.correct_return","entry.correct_payment"]);
 function validateRole(principal:Principal,op:Command,offline=false){
   if(offline) only(principal,"owner","driver");
   if(ownerCommands.has(op.kind)) only(principal,"owner");

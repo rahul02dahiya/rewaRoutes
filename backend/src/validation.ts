@@ -23,6 +23,7 @@ export const command=z.union([
  tagged("order.extra",z.object({customerId:id,day,qty}).strict()),
  tagged("order.accept",target),tagged("order.reject",target),tagged("order.cancel",target),
  tagged("order.assign",target.extend({driverId:id}).strict()),
+ tagged("order.bulk_assign",z.object({driverId:id,day,targets:z.array(target).min(1).max(200).refine(v=>new Set(v.map(t=>t.id)).size===v.length)}).strict()),
  tagged("order.deliver",target.extend({returned}).strict()),
  tagged("entry.return",z.object({customerId:id,day,returned:returned.min(1)}).strict()),
  tagged("entry.payment",z.object({customerId:id,day,amountPaise:z.number().int().min(1).max(1000000000),mode:z.enum(["cash","upi"])}).strict())

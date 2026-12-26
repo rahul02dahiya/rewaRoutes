@@ -39,6 +39,7 @@
         }
       ],
       "expo-sqlite",
+      "expo-secure-store",
       "@react-native-community/datetimepicker",
       "expo-background-task"
     ],

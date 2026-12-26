@@ -58,11 +58,17 @@ import { Editor } from "../src/register/Forms";
 import { Account, Period } from "../src/register/Account";
 import { periodOnNavigate, periodRange, thisMonth, type PeriodSelection } from "../src/register/period";
 import { Preferences, useBackup } from "../src/register/Preferences";
+import { BetaApp } from "../src/beta/BetaApp";
 
 type Page =
   "today" | "customers" | "bills" | "held" | "history" | "bill" | "settings";
 type Screen = { page: Page; id?: string; period?: PeriodSelection };
 export default function Index() {
+  const url = process.env.EXPO_PUBLIC_BETA_API_URL?.trim();
+  return url ? <BetaApp base={url} /> : <LegacyRegister />;
+}
+
+function LegacyRegister() {
   const book = useSelector((x: RootState) => x.book);
   const revision = useSelector((x: RootState) => x.revision);
   const [stack, nav] = useState<Screen[]>([{ page: "today" }]);

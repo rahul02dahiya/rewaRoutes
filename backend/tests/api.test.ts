@@ -12,6 +12,7 @@ import type { Env } from "../src/types";
 function makeDb(){
   const sql=new DatabaseSync(":memory:");
   sql.exec(readFileSync(new URL("../migrations/0001_beta.sql",import.meta.url),"utf8"));
+  sql.exec(readFileSync(new URL("../migrations/0002_bulk_assignment.sql",import.meta.url),"utf8"));
   class Statement {
     private params:SQLInputValue[]=[];
     constructor(private query:string){}
@@ -121,9 +122,12 @@ test("Beta API role isolation, approval, assignments, atomic ledger and retries"
   const invalidBulk=all.map((o:any,i:number)=>({kind:"order.assign",opId:crypto.randomUUID(),payload:{id:o.id,version:i===1?99:o.version,driverId:"driver"}}));
   assert.equal((await request("/orders/bulk-assign","POST",{commands:invalidBulk},owner)).status,409);
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM orders WHERE status='assigned'").get()?.n,0);
-  const bulk=all.map((o:any)=>({kind:"order.assign",opId:crypto.randomUUID(),payload:{id:o.id,version:o.version,driverId:"driver"}}));
-  assert.equal((await request("/orders/bulk-assign","POST",{commands:bulk},owner)).status,200);
-  assert.equal((await request("/orders/bulk-assign","POST",{commands:bulk},owner)).status,200);
+  const bulkTarget={day:DAY,driverId:"driver",targets:all.map((o:any)=>({id:o.id,version:o.version}))};
+  assert.equal((await command(owner,"order.bulk_assign",{...bulkTarget,targets:bulkTarget.targets.map((t:any,i:number)=>i===1?{...t,version:99}:t)})).status,409);
+  assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM orders WHERE status='assigned'").get()?.n,0);
+  const bulkOp=crypto.randomUUID();
+  assert.equal((await command(owner,"order.bulk_assign",bulkTarget,bulkOp)).status,200);
+  assert.equal((await command(owner,"order.bulk_assign",bulkTarget,bulkOp)).status,200);
   const assigned=(await request("/orders?day="+day,"GET",undefined,driver)).data.orders;
   for(const o of assigned){
     const payload={id:o.id,version:o.version,returned:1},op=crypto.randomUUID();

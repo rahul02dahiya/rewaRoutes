@@ -1,0 +1,18 @@
+name = "rewaroutes-beta-local"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+# LOCAL ONLY. Actual deployment requires a separately configured environment
+# and real D1 ID, a reviewed authentication CPU benchmark and secret provisioning.
+[[d1_databases]]
+binding = "DB"
+database_name = "rewaroutes-beta-local"
+database_id = "00000000-0000-4000-8000-000000000001"
+migrations_dir = "migrations"
+
+[vars]
+BUSINESS_NAME = "RewaRoutes"
+BUSINESS_UPI = ""

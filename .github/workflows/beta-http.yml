@@ -1,0 +1,38 @@
+name: Beta local Worker HTTP tests
+
+on:
+  push:
+    branches: [feat/plan-beta-mvp]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/beta-http.yml'
+
+# Never request deploy, cloud, release or repository write permissions.
+permissions:
+  contents: read
+
+jobs:
+  # Public repository standard GitHub-hosted Linux runner; skip if made private.
+  local-http:
+    if: github.event.repository.private == false && github.repository == 'rahul02dahiya/rewaRoutes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - name: Real local Wrangler / Workerd / D1 HTTP smoke
+        run: npm run test:http

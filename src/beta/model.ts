@@ -47,6 +47,15 @@ export function monthRange(day:string,previous=false):[string,string]{
   const last=new Date(Date.UTC(y,m-(previous?1:0),0)).toISOString().slice(0,10);
   return [first,last];
 }
+export function billRange(day:string,previous=false,notificationPeriod?:string):[string,string]{
+  // Notification supplies YYYY-MM only; never trust an amount from push data.
+  if(notificationPeriod&&/^\d{4}-(0[1-9]|1[0-2])$/.test(notificationPeriod)&&notificationPeriod<=day.slice(0,7))
+    return monthRange(notificationPeriod+"-01");
+  return monthRange(day,previous);
+}
+export function billSummary(totals:History["totals"]){
+  return {billTotal:totals.charges_paise,payments:totals.payments_paise,periodBalance:totals.charges_paise-totals.payments_paise};
+}
 export const money=(paise:number)=>"₹"+(paise/100).toLocaleString("en-IN",{minimumFractionDigits:0,maximumFractionDigits:2});
 export const statusLabel:Record<OrderStatus,string>={pending:"Waiting for approval",confirmed:"Confirmed",assigned:"Assigned",delivered:"Delivered",cancelled:"Cancelled",rejected:"Declined"};
 export const canCancel=(order:Order)=>["pending","confirmed","assigned"].includes(order.status);

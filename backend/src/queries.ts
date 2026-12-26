@@ -59,19 +59,26 @@ export async function history(c:Context<AppEnv>){
   const customerId=c.req.param("id"), start=dateParam(c,"from",todayIndia().slice(0,8)+"01"),end=dateParam(c,"to",todayIndia());
   if(start>end||Date.parse(end)-Date.parse(start)>366*86400_000)throw new ApiError(400,"invalid_date","Choose a range of up to one year.");
   const db=c.env.DB;
-  const profile=await (p.role==="owner"?db.prepare(profiles+" AND c.id=?").bind(customerId):db.prepare(profiles+" AND c.id=? AND c.user_id=?").bind(customerId,p.id)).first();
-  if(!profile)throw new ApiError(404,"not_found","Customer not found.");
+  const profileStmt=p.role==="owner"?db.prepare(profiles+" AND c.id=?").bind(customerId):db.prepare(profiles+" AND c.id=? AND c.user_id=?").bind(customerId,p.id);
   const offset=z.coerce.number().int().min(0).max(100000).safeParse(c.req.query("offset")??0);
   if(!offset.success)throw new ApiError(400,"invalid_details","Check the page.");
-  const result=await db.prepare(`SELECT id,order_id,day,kind,qty,returned,rate_paise,amount_paise,payment_mode,version,corrects_id
-    FROM entries WHERE customer_id=? AND day BETWEEN ? AND ? AND voided_at IS NULL ORDER BY day DESC,id LIMIT 101 OFFSET ?`)
-    .bind(customerId,start,end,offset.data).all();
-  const entries=result.results.slice(0,100);
-  const totals=await db.prepare(`SELECT COALESCE(SUM(CASE WHEN kind='delivery' THEN amount_paise ELSE 0 END),0) AS charges_paise,
+  // Authorization and every bill value share a single D1 read snapshot; a
+  // concurrent payment/correction cannot mix records from different versions.
+  const scoped=`customer_id=? AND day BETWEEN ? AND ? AND voided_at IS NULL
+    AND EXISTS(SELECT 1 FROM customers c WHERE c.id=entries.customer_id AND c.active=1 AND (?='owner' OR c.user_id=?))`;
+  const results=await db.batch([
+    profileStmt,
+    db.prepare(`SELECT id,order_id,day,kind,qty,returned,rate_paise,amount_paise,payment_mode,version,corrects_id
+      FROM entries WHERE ${scoped} ORDER BY day DESC,id LIMIT 101 OFFSET ?`).bind(customerId,start,end,p.role,p.id,offset.data),
+    db.prepare(`SELECT COALESCE(SUM(CASE WHEN kind='delivery' THEN amount_paise ELSE 0 END),0) AS charges_paise,
       COALESCE(SUM(CASE WHEN kind='payment' THEN amount_paise ELSE 0 END),0) AS payments_paise,
       COALESCE(SUM(qty),0) AS delivered,COALESCE(SUM(returned),0) AS returned
-    FROM entries WHERE customer_id=? AND day BETWEEN ? AND ? AND voided_at IS NULL`).bind(customerId,start,end).first();
-  return c.json({customer:profile,from:start,to:end,entries,totals,nextOffset:result.results.length>100?offset.data+100:null});
+      FROM entries WHERE ${scoped}`).bind(customerId,start,end,p.role,p.id)
+  ]);
+  const profile=results[0].results[0];
+  if(!profile)throw new ApiError(404,"not_found","Customer not found.");
+  const entries=results[1].results.slice(0,100),totals=results[2].results[0];
+  return c.json({customer:profile,from:start,to:end,entries,totals,nextOffset:results[1].results.length>100?offset.data+100:null});
 }
 export async function snapshot(c:Context<AppEnv>){
   const p=c.get("principal");only(p,"owner","driver");

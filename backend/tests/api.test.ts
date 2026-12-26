@@ -216,6 +216,7 @@ test("notification targets deduplicate per device, retry safely, deactivate inva
   await dispatchPending(db,async event=>{
     sent.push(event.token);
     assert.equal(notificationBody(event.type),"Your previous month's bill is ready.");
+    assert.equal(event.reference_id,"2026-12");
     return event.token==="device-token-1"?"sent":"retry";
   },now);
   assert.equal(sent.length,2);

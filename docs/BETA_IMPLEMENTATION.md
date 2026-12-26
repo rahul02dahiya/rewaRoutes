@@ -42,3 +42,33 @@ notification event per approved customer without a stored bill; it tells the
 customer to open the app rather than exposing financial balances on a lock screen.
 Payments and return/delivery records can be corrected by the owner with a reason;
 the original record stays in the ledger for audit.
+
+## Bill-ready notification and amount
+On the first day of each IST calendar month, the scheduler enqueues one
+previous-month bill-ready event per approved customer. Its Android notification
+says the bill is ready and contains the non-sensitive period (YYYY-MM), not an
+amount or customer ID. Tapping opens the authenticated customer's Bills screen
+for that exact calendar month, even if they tap after a later month starts;
+the total delivery charges are displayed prominently as **Total bill for this
+month**, plus payments in the period, period balance/credit and separate current
+all-date amount due. All numbers are computed from actual non-voided ledger
+entries in one database read snapshot. The cache is never the authoritative bill
+and its timestamp is shown. There is no stored/generated bill table.
+
+**Stakeholder decision before live FCM:** The original requirement asks that the
+notification inform the customer of the total. This preview supplies it directly
+in the authenticated notification-opened bill view, not on the Android
+lock screen. Showing a financial amount directly in the push text is an explicit
+privacy/product choice for the owner/customer pilot; it has not been enabled or
+silently claimed complete. If approved later, calculate the amount from the
+live ledger at send time rather than persisting bill records.
+
+## Free CI runtime smoke
+The new branch-only GitHub Actions workflow runs on the standard free public
+Ubuntu runner (skips a private repository). It only checks out source with
+read-only permissions, installs locked backend dependencies, tests the API and
+starts Wrangler/Workerd on loopback using a fresh synthetic D1 database in a
+temporary directory. No real credentials, Firebase sends, deployed Worker/D1,
+release, artifact upload or hosted APK build. Run the same locally with
+`cd backend && npm ci && npm run test:http`. This verifies the real local HTTP
+runtime, not a production Worker CPU/quota benchmark.

@@ -73,3 +73,10 @@ scope is in ../plan-beta. Do not deploy this package or connect production data.
   live in the authenticated app. Delivery retries are per-device, with bounded
   leases and terminal failure for invalid tokens. FCM real sends/receipt on
   Android are unverified and must be tested with authorized synthetic devices.
+
+The optional `npm run test:http` smoke uses real Wrangler/Workerd and actual
+loopback HTTP against all migrations in a fresh temporary D1 store. It seeds
+only fictitious test accounts and a prior-month ledger, checks auth/approval,
+permission boundaries, actual HTTP delivery replay, dynamic bill totals and
+corrections, and stops the Worker/cleans up afterward. It never deploys or
+enables FCM. The branch CI uses the standard public GitHub-hosted Linux runner.

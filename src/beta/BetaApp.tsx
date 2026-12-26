@@ -7,7 +7,7 @@ import { Button,colors,s } from "../register/ui";
 import { ApiError,BetaClient,type Me } from "./client";
 import * as local from "./storage";
 import { useBetaNotifications } from "./notifications";
-import { blank,canCancel,canDeliver,entityPending,money,monthRange,optimisticOrder,shiftDay,statusLabel,todayIndia,type Command,type History,type Order,type Profile,type QueueItem,type Session,type Snapshot } from "./model";
+import { billRange,billSummary,blank,canCancel,canDeliver,entityPending,money,optimisticOrder,shiftDay,statusLabel,todayIndia,type Command,type History,type Order,type Profile,type QueueItem,type Session,type Snapshot } from "./model";
 
 type Page="orders"|"pending"|"customers"|"schedule"|"history"|"settings";
 type Edit={type:"deliver";order:Order}|{type:"rate"|"payment"|"return"|"schedule";customer:Profile}|{type:"extra";customer:Profile};
@@ -147,10 +147,10 @@ function CorrectionModal({entry,close,send}:{entry:History["entries"][number];cl
     </ScrollView></View></Modal>;
 }
 
-function HistoryPanel({client,userId,customer,online,previous,setPrevious,onCorrection,queue,revision}:{client:BetaClient;userId:string;customer:Profile;online:boolean;previous:boolean;setPrevious:(v:boolean)=>void;onCorrection?:(entry:History["entries"][number])=>void;queue:QueueItem[];revision?:number}){
+function HistoryPanel({client,userId,customer,online,previous,setPrevious,onCorrection,queue,revision,notificationPeriod}:{client:BetaClient;userId:string;customer:Profile;online:boolean;previous:boolean;setPrevious:(v:boolean)=>void;onCorrection?:(entry:History["entries"][number])=>void;queue:QueueItem[];revision?:number;notificationPeriod?:string}){
   const [history,setHistory]=useState<History|null>(null),[updated,setUpdated]=useState<number>(),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const sequence=useRef(0);
-  const [from,to]=monthRange(todayIndia(),previous);
+  const [from,to]=billRange(todayIndia(),previous,notificationPeriod);
   const key="history:"+customer.id+":"+from+":"+to;
   const refresh=useCallback(async()=>{
     const run=++sequence.current;
@@ -167,9 +167,15 @@ function HistoryPanel({client,userId,customer,online,previous,setPrevious,onCorr
     }catch(e){if(run===sequence.current)setError(message(e));}finally{if(run===sequence.current)setBusy(false);}
   },[userId,key,online,client,customer.id,from,to,revision]);
   useEffect(()=>{void refresh();return ()=>{sequence.current++;};},[refresh]);
-  return <><Card><Heading text={customer.name}/><View style={s.row}><Button grow label="This month" tone={previous?"outline":"main"} onPress={()=>setPrevious(false)}/><Button grow label="Last month" tone={previous?"main":"outline"} onPress={()=>setPrevious(true)}/></View><Message text={from+" to "+to}/><Button tone="outline" label={busy?"Loading…":"Refresh"} onPress={()=>void refresh()} disabled={busy||!online}/>{updated&&<Message text={"Last updated "+new Date(updated).toLocaleString("en-IN")}/>}</Card>
+  return <><Card><Heading text={customer.name}/><View style={s.row}><Button grow label="This month" tone={previous||notificationPeriod?"outline":"main"} onPress={()=>setPrevious(false)}/><Button grow label="Last month" tone={previous&&!notificationPeriod?"main":"outline"} onPress={()=>setPrevious(true)}/></View><Message text={from+" to "+to}/><Button tone="outline" label={busy?"Loading…":"Refresh"} onPress={()=>void refresh()} disabled={busy||!online}/>{updated&&<Message text={"Last updated "+new Date(updated).toLocaleString("en-IN")}/>}</Card>
     {!!error&&<Message text={error} danger/>}
-    {history?<><Card><View style={s.between}><Text style={s.bold}>Deliveries</Text><Text style={s.body}>{money(history.totals.charges_paise)}</Text></View><View style={s.between}><Text style={s.bold}>Payments received</Text><Text style={s.body}>{money(history.totals.payments_paise)}</Text></View><View style={s.between}><Text style={s.bold}>Current amount due</Text><Text style={s.head}>{money(history.customer.due_paise)}</Text></View><Message text={"Delivered: "+history.totals.delivered+" · Returned: "+history.totals.returned}/></Card>
+    {history?<><Card>
+      <Message text={"Bill for "+from.slice(0,7)+(notificationPeriod?" · Opened from bill notification":"")}/>
+      <Text style={s.bold}>Total bill for this month</Text><Text accessibilityLabel={"Total bill "+money(billSummary(history.totals).billTotal)} style={{fontSize:32,fontWeight:"800",color:colors.ink}}>{money(billSummary(history.totals).billTotal)}</Text>
+      <Message text="Total delivery charges for the dates above."/>
+      <View style={s.between}><Text style={s.bold}>Payments in this period</Text><Text style={s.body}>{money(billSummary(history.totals).payments)}</Text></View>
+      <View style={s.between}><Text style={s.bold}>{billSummary(history.totals).periodBalance<0?"Credit in this period":"Balance for this period"}</Text><Text style={s.body}>{money(Math.abs(billSummary(history.totals).periodBalance))}</Text></View>
+      <View style={s.between}><Text style={s.bold}>Current total due (all dates)</Text><Text style={s.head}>{money(history.customer.due_paise)}</Text></View><Message text={"Delivered: "+history.totals.delivered+" · Returned: "+history.totals.returned}/></Card>
       {history.entries.map(e=><Card key={e.id}><View style={s.between}><Text style={s.bold}>{e.kind==="payment"?"Payment received":e.kind==="delivery"?"Delivered":"Returned"}</Text><Text style={s.sub}>{e.day}</Text></View><Text style={s.body}>{e.kind==="payment"?money(e.amount_paise)+" · "+(e.payment_mode??"").toUpperCase():e.kind==="delivery"?e.qty+" delivered · "+e.returned+" returned · "+money(e.amount_paise):e.returned+" returned"}</Text>{e.corrects_id&&<Message text="Corrected record"/>}{onCorrection&&<Button tone="outline" label={entityPending(queue,e.id)?"Not synced yet":"Correct record"} disabled={entityPending(queue,e.id)} onPress={()=>onCorrection(e)}/>}</Card>)}
       {!history.entries.length&&<Message text="No records for these dates."/>}{history.nextOffset!==null&&<Message text="More records are available; totals include the whole period."/>}</>:<Message text={busy?"Loading records…":"No saved records for this period."}/>}
   </>;
@@ -189,6 +195,7 @@ function NativeBetaApp({base}:{base:string}){
   const [error,setError]=useState(""),[busy,setBusy]=useState(false),[actionBusy,setActionBusy]=useState(false),[business,setBusiness]=useState<Me["business"]>({name:"Rewa Routes",upi:""});
   const [correction,setCorrection]=useState<History["entries"][number]>();
   const [edit,setEdit]=useState<Edit>(),[driverId,setDriverId]=useState(""),[selected,setSelected]=useState<string[]>([]),[historyCustomer,setHistoryCustomer]=useState<Profile>(),[previous,setPrevious]=useState(false),[search,setSearch]=useState("");
+  const [notificationPeriod,setNotificationPeriod]=useState<string>();
   const locked=useRef(false),queuedRefresh=useRef<string|null>(null),writing=useRef(false),dayRef=useRef(day),onlineRef=useRef(false),lastRef=useRef(0);
   const syncRef=useRef<(d:string)=>Promise<void>>(async()=>{});
   useEffect(()=>{dayRef.current=day;lastRef.current=0;setSelected([]);setSnapshot(blank(day));setLast(undefined);},[day]);
@@ -243,7 +250,14 @@ function NativeBetaApp({base}:{base:string}){
     }
   },[client,needLogin]);
   syncRef.current=sync;
-  const push=useBetaNotifications(client,needLogin?undefined:session?.user,online,()=>void syncRef.current(dayRef.current));
+  const push=useBetaNotifications(client,needLogin?undefined:session?.user,online,(month)=>{
+    // Only the authenticated active customer sees their bill. A push carries
+    // a month identifier, not a trusted amount or customer ID.
+    if(month&&client.session?.user.role==="customer"&&client.session.user.state==="active"){
+      setNotificationPeriod(month);setPrevious(true);setPage("history");
+    }
+    void syncRef.current(dayRef.current);
+  });
   useEffect(()=>{
     const unsubscribe=NetInfo.addEventListener(state=>{
       const connected=state.isConnected===true&&state.isInternetReachable!==false,was=onlineRef.current;
@@ -272,7 +286,7 @@ function NativeBetaApp({base}:{base:string}){
     }
     const old=client.session?.user.id;
     if(old&&old!==value.user.id)await local.clearCache(old);
-    await client.setSession(value);lastRef.current=0;setLast(undefined);setNeedLogin(false);setPage("orders");setHistoryCustomer(undefined);setEdit(undefined);setSnapshot(blank(dayRef.current));setQueue([]);
+    await client.setSession(value);lastRef.current=0;setLast(undefined);setNeedLogin(false);setPage("orders");setHistoryCustomer(undefined);setNotificationPeriod(undefined);setEdit(undefined);setSnapshot(blank(dayRef.current));setQueue([]);
     void syncRef.current(dayRef.current);
   };
   async function signOut(){
@@ -283,7 +297,7 @@ function NativeBetaApp({base}:{base:string}){
     setActionBusy(true);
     try{
       await client.request("/auth/logout","POST",{});await local.clearCache(current.user.id);
-      await client.clear();setSnapshot(blank(day));setQueue([]);setHistoryCustomer(undefined);setPage("orders");setNeedLogin(false);setError("");
+      await client.clear();setSnapshot(blank(day));setQueue([]);setHistoryCustomer(undefined);setNotificationPeriod(undefined);setPage("orders");setNeedLogin(false);setError("");
     }catch(e){setError(message(e));}finally{setActionBusy(false);}
   }
   const perform=async(op:Command):Promise<boolean>=>{
@@ -359,7 +373,7 @@ function NativeBetaApp({base}:{base:string}){
        <View style={s.row}><Button grow label="Payment" disabled={actionBusy} onPress={()=>setEdit({type:"payment",customer:p})}/><Button grow label="Return" tone="outline" disabled={actionBusy} onPress={()=>setEdit({type:"return",customer:p})}/><Button grow label="History" tone="outline" onPress={()=>{setHistoryCustomer(p);setPage("history");}}/></View><Button tone="outline" label="Extra delivery" disabled={actionBusy} onPress={()=>setEdit({type:"extra",customer:p})}/></Card>)}
        {!snapshot.customers?.length&&<Message text="No active customers yet. Approve customer requests to get started."/>}</>}
       {page==="schedule"&&customer&&<><Heading text="Your schedule"/>{profile?<Card><Text style={s.bold}>{({daily:"Every day",alternate:"Alternate days",weekly:"Weekly",custom:"Selected days",none:"Paused"})[profile.frequency]}</Text><Text style={s.body}>{profile.default_qty} camper(s)</Text><Message text={profile.start_day?"Starting "+profile.start_day:"No start date set"}/><Button label="Change schedule" disabled={!online||actionBusy} onPress={()=>setEdit({type:"schedule",customer:profile})}/><Message text="To skip one delivery, open Orders, choose the date and cancel that delivery."/></Card>:<Message text="Refresh to see your schedule."/>}</>}
-      {page==="history"&&(customer?profile:historyCustomer)&&<>{owner&&<Button label="Back to customers" tone="link" onPress={()=>setPage("customers")}/>}<HistoryPanel key={(customer?profile:historyCustomer)!.id} client={client} userId={session.user.id} customer={(customer?profile:historyCustomer)!} online={online} previous={previous} setPrevious={setPrevious} queue={queue} revision={last} onCorrection={owner?setCorrection:undefined}/>{customer&&!!business.upi&&<Card><Heading text="Pay directly"/><Text style={s.body}>{business.upi}</Text><Message text="Contact the owner to confirm a payment. This app does not process payments."/></Card>}</>}
+      {page==="history"&&(customer?profile:historyCustomer)&&<>{owner&&<Button label="Back to customers" tone="link" onPress={()=>setPage("customers")}/>}<HistoryPanel key={(customer?profile:historyCustomer)!.id} client={client} userId={session.user.id} customer={(customer?profile:historyCustomer)!} online={online} previous={previous} setPrevious={value=>{setNotificationPeriod(undefined);setPrevious(value);}} notificationPeriod={customer?notificationPeriod:undefined} queue={queue} revision={last} onCorrection={owner?setCorrection:undefined}/>{customer&&!!business.upi&&<Card><Heading text="Pay directly"/><Text style={s.body}>{business.upi}</Text><Message text="Contact the owner to confirm a payment. This app does not process payments."/></Card>}</>}
       {page==="settings"&&<><Heading text="Settings"/><Card><Text style={s.bold}>{business.name}</Text><Text style={s.body}>{session.user.mobile}</Text><Message text={last?"Last synced "+new Date(last).toLocaleString("en-IN"):"No sync for this date yet."}/><Button label={busy?"Syncing…":"Sync now"} disabled={!online||busy} onPress={()=>void syncRef.current(dayRef.current)}/>
       {staff&&<Message text={pendingCount+" waiting · "+conflicts+" need review"}/>}</Card><Card><Heading text="Notifications"/><Button tone="outline" label={push.enabled?"Turn off notifications":"Enable notifications"} disabled={!online||push.working} onPress={()=>void (push.enabled?push.disable():push.enable())}/>{!!push.message&&<Message text={push.message}/>}</Card>
       {queue.map(item=><Card key={item.id}><Text style={s.bold}>{item.day+" · "+item.commands.length+" change(s)"}</Text><Message text={item.status==="pending"?"Saved on phone. Will sync when connected.":item.message??"This change needs review."} danger={item.status==="conflict"}/>
@@ -367,7 +381,7 @@ function NativeBetaApp({base}:{base:string}){
       <Button tone="red" label="Sign out" disabled={busy||actionBusy} onPress={()=>void signOut()}/></>}
     </ScrollView>
     <View style={{flexDirection:"row",backgroundColor:"white",borderTopWidth:1,borderColor:colors.line}}>
-      {pages.map(p=><Pressable key={p.key} accessibilityRole="tab" accessibilityState={{selected:page===p.key}} style={{flex:1,alignItems:"center",justifyContent:"center",minHeight:55,padding:4,borderTopWidth:3,borderColor:page===p.key?colors.blue:"transparent"}} onPress={()=>{setPage(p.key);setHistoryCustomer(undefined);setSearch("");}}><Text style={{fontSize:13,fontWeight:"600",color:page===p.key?colors.blue:colors.gray}}>{p.label}</Text></Pressable>)}
+      {pages.map(p=><Pressable key={p.key} accessibilityRole="tab" accessibilityState={{selected:page===p.key}} style={{flex:1,alignItems:"center",justifyContent:"center",minHeight:55,padding:4,borderTopWidth:3,borderColor:page===p.key?colors.blue:"transparent"}} onPress={()=>{setPage(p.key);setHistoryCustomer(undefined);setNotificationPeriod(undefined);setSearch("");}}><Text style={{fontSize:13,fontWeight:"600",color:page===p.key?colors.blue:colors.gray}}>{p.label}</Text></Pressable>)}
     </View>
     {correction&&<CorrectionModal key={correction.id} entry={correction} close={()=>setCorrection(undefined)} send={perform}/>}
     {edit&&<EditModal key={edit.type+("order" in edit?edit.order.id:edit.customer.id)} edit={edit} day={day} close={()=>setEdit(undefined)} send={perform}/>}

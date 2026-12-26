@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entityPending,monthRange,optimisticOrder,todayIndia,type Order,type QueueItem } from "../src/beta/model";
+import { billRange,billSummary,entityPending,monthRange,optimisticOrder,todayIndia,type Order,type QueueItem } from "../src/beta/model";
 import { BetaClient,type Me } from "../src/beta/client";
 import type { Session } from "../src/beta/model";
 const order:Order={id:"order-1",customer_id:"customer-1",day:"2026-12-26",customer_name:"Fictional",address:"Test address",mobile:null,qty:2,type:"recurring",status:"confirmed",assigned_driver_id:null,version:1};
@@ -41,4 +41,11 @@ test("parallel unauthorized requests share one refresh and preserve the new sess
     assert.equal(refreshed,1);assert.equal(persisted.length,1);assert.equal(client.session?.refreshToken,"second");
     await client.clear();assert.equal(persisted.at(-1),null);assert.equal(client.session,null);
   }finally{global.fetch=old;}
+});
+
+test("bill notification opens the actual notified month and separates total bill from other balances",()=>{
+  assert.deepEqual(billRange("2027-03-05",true,"2026-12"),["2026-12-01","2026-12-31"]);
+  assert.deepEqual(billRange("2027-03-05",true,"not-a-month"),["2027-02-01","2027-02-28"]);
+  assert.deepEqual(billSummary({charges_paise:16000,payments_paise:3000,delivered:4,returned:1}),
+    {billTotal:16000,payments:3000,periodBalance:13000});
 });

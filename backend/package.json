@@ -8,7 +8,8 @@
     "db:local": "wrangler d1 migrations apply rewaroutes-beta-local --local",
     "check": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "staff": "node --import tsx scripts/staff.ts"
+    "staff": "node --import tsx scripts/staff.ts",
+    "test:http": "node --import tsx scripts/http-smoke.ts"
   },
   "dependencies": {
     "hono": "^4.11.0",

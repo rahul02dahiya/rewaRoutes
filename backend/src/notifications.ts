@@ -43,7 +43,7 @@ export async function enqueueMonthly(db:D1Database,now=Date.now()){
       FROM users u JOIN customers c ON c.user_id=u.id WHERE u.role='customer' AND u.state='active' AND c.active=1`)
     .bind(month,month).run();
 }
-type Event={event_id:number;device_id:string;token:string;attempts:number;event_key:string;type:string;recipient:string};
+type Event={event_id:number;device_id:string;token:string;attempts:number;event_key:string;type:string;reference_id:string;recipient:string};
 type Result="sent"|"unregistered"|"retry"|"failed";
 export type Sender=(event:Event)=>Promise<Result>;
 const labels:Record<string,string>={
@@ -67,7 +67,7 @@ export async function dispatchPending(db:D1Database,send:Sender,now=Date.now()){
   await db.prepare(`INSERT OR IGNORE INTO notification_targets(event_id,device_id,token)
     SELECT o.id,d.device_id,d.token FROM notification_outbox o JOIN device_tokens d ON d.user_id=o.recipient
     WHERE o.status='pending' AND d.active=1`).run();
-  const candidates=(await db.prepare(`SELECT t.event_id,t.device_id,t.token,t.attempts,o.event_key,o.type,o.recipient
+  const candidates=(await db.prepare(`SELECT t.event_id,t.device_id,t.token,t.attempts,o.event_key,o.type,o.reference_id,o.recipient
     FROM notification_targets t JOIN notification_outbox o ON o.id=t.event_id WHERE t.status='pending' AND o.status='pending'
      AND t.next_at<=? AND t.lease_until<=? ORDER BY t.event_id,t.device_id LIMIT 8`).bind(now,now).all<Event>()).results;
   for(const event of candidates){
@@ -116,7 +116,7 @@ export async function notificationJob(env:Env){
     const response=await fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(service.project_id)+"/messages:send",{
       method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+access},
       body:JSON.stringify({message:{token:event.token,notification:{title:"Rewa Routes",body:notificationBody(event.type)},
-        data:{type:event.type,event:tokenHash(event.event_key)},android:{notification:{channel_id:"rewa-beta",tag:tokenHash(event.event_key)}}}}),
+        data:{type:event.type,event:tokenHash(event.event_key),...(event.type==="bill.monthly"?{period:event.reference_id}:{})},android:{notification:{channel_id:"rewa-beta",tag:tokenHash(event.event_key)}}}}),
       signal:AbortSignal.timeout(15_000)
     });
     if(response.ok)return "sent";

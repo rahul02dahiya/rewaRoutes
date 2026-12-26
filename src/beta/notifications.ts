@@ -5,7 +5,7 @@ import type { BetaClient } from "./client";
 import type { User } from "./model";
 
 const key=(user:string)=>"rewaroutes.beta.push."+user;
-export function useBetaNotifications(client:BetaClient,user:User|undefined,online:boolean,onUpdate:()=>void){
+export function useBetaNotifications(client:BetaClient,user:User|undefined,online:boolean,onUpdate:(month?:string)=>void){
   const [enabledFor,setEnabledFor]=useState<string|null>(null),[working,setWorking]=useState(false),[message,setMessage]=useState("");
   const account=useRef(user?.id);account.current=user?.id;
   const update=useRef(onUpdate);update.current=onUpdate;
@@ -56,8 +56,14 @@ export function useBetaNotifications(client:BetaClient,user:User|undefined,onlin
       subscriptions.push(n.addPushTokenListener(token=>{
         if(live&&account.current===userId&&token.type==="android"&&typeof token.data==="string")void client.request("/devices/register","POST",{token:token.data}).catch(()=>setMessage("Could not refresh notifications."));
       }));
-      subscriptions.push(n.addNotificationReceivedListener(()=>update.current()),n.addNotificationResponseReceivedListener(()=>update.current()));
-      void n.getLastNotificationResponseAsync().then(value=>{if(live&&value){update.current();void n.clearLastNotificationResponseAsync();}}).catch(()=>{});
+      const open=(response:import("expo-notifications").NotificationResponse)=>{
+        if(!live||account.current!==userId)return;
+        const data=response.notification.request.content.data;
+        const month=data?.type==="bill.monthly"&&typeof data.period==="string"&&/^\d{4}-(0[1-9]|1[0-2])$/.test(data.period)?data.period:undefined;
+        update.current(month);
+      };
+      subscriptions.push(n.addNotificationReceivedListener(()=>update.current()),n.addNotificationResponseReceivedListener(open));
+      void n.getLastNotificationResponseAsync().then(value=>{if(live&&value){open(value);void n.clearLastNotificationResponseAsync();}}).catch(()=>{});
     }).catch(()=>{});
     return ()=>{live=false;for(const subscription of subscriptions)subscription.remove();};
   },[enabled,userId,online,client]);
